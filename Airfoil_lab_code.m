@@ -26,13 +26,11 @@ pitot_f0Hz_data = load("C:\Users\Alexa\OneDrive\Documents\MATLAB\AER303\Airfoil 
 
 %% Pitot Tube Calculations
 Manometer_P = [0,1.25,3.5,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.50,6.50,6.50,6.50,6.50,6.50,1.25,1.25,1.25,3.5,6.75; %Values , order is calibration, angles, 8deg calibration
-               0,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25]; % uncertainties
+    0,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25]; % uncertainties
 %Claibrate Baratron
 
 
 %% Autocorrelation
-Pitot_0_mean = mean(pitot_f0Hz_data);
-Pitot_0_var = std(pitot_f0Hz_data);
-pitotf0Hz_v = autocorr([pitot_f0Hz_data.v_Pitot]);
-N_eff = size(pitot_f0Hz_data.v_Pitot)/(1+2* sum(pitotf0Hz_v));
-Std_error_f0Hz= Pitot_0_var/sqrt(N_eff);
+[Pitot_0_mean, Std_error_f0Hz, N_eff] = mean_std_error(pitot_f0Hz_data.v_Pitot);
+
+%% Tap Calculations
