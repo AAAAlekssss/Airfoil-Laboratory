@@ -21,7 +21,8 @@ tap_locations = tap_locations./chord; %now everything is in relation to the chor
 %% Reading in data
 f_s = 4096;%Hz, given
 t_s = 30; %s, given
-pitot_f0Hz_data = load("C:\Users\Alexa\OneDrive\Documents\MATLAB\AER303\Airfoil lab\pitot_f=0HzP.mat");
+pitot_f0Hz_data = load(fullfile(fileparts(mfilename('fullpath')), ...
+    'data', 'pitot_f=0HzP.mat'));
 
 
 %% Pitot Tube Calculations
@@ -32,5 +33,8 @@ Manometer_P = [0,1.25,3.5,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.75,6.75
 
 %% Autocorrelation
 [Pitot_0_mean, Std_error_f0Hz, N_eff] = mean_std_error(pitot_f0Hz_data.v_Pitot);
+fprintf('Pitot 0 Hz mean: %.6g\n', Pitot_0_mean);
+fprintf('Pitot 0 Hz 95%% error: %.6g\n', Std_error_f0Hz);
+fprintf('Pitot 0 Hz effective sample size: %.6g\n', N_eff);
 
 %% Tap Calculations

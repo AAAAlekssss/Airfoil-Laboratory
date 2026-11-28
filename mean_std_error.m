@@ -1,15 +1,18 @@
 function [mean_value, error_95, n_eff] = mean_std_error(samples)
 
-validateattributes(samples, {'numeric'}, ...
-    {'vector', 'real', 'finite', 'numel', [2 Inf]}, mfilename, 'samples');
-
 samples = samples(:);
-A = autocorr(samples);
-n_eff_d = 1 + 2 * sum(A(2:end));
+centered_samples = samples - mean(samples);
+variance_sum = sum(centered_samples .^ 2);
 
-if n_eff_d <= 0
-    error('non positive sample size');
+num_lags = min(20, numel(samples) - 1);
+acf_sum = 0;
+for lag = 1:num_lags
+    acf_sum = acf_sum + ...
+        sum(centered_samples(1:end-lag) .* centered_samples(1+lag:end)) ...
+        / variance_sum;
 end
+n_eff_d = 1 + 2 * acf_sum;
+
 
 n_eff = numel(samples) / n_eff_d;
 mean_value = mean(samples);

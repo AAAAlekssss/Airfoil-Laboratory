@@ -1,0 +1,1 @@
+matlab.addons.toolbox.installToolbox('Econometrics Toolbox')
