@@ -253,8 +253,8 @@ for recording_index = 1:num_recordings
     for channel_index = 1:num_channels
 
         [recording_mean_voltage{recording_index}(channel_index), ...
-         recording_voltage_uncertainty{recording_index}(channel_index), ...
-         recording_effective_sample_size{recording_index}(channel_index)] = ...
+            recording_voltage_uncertainty{recording_index}(channel_index), ...
+            recording_effective_sample_size{recording_index}(channel_index)] = ...
             mean_std_error(recordings(recording_index).v{:,channel_index});
 
     end
@@ -285,7 +285,7 @@ end
 %% Static pressure sensor gain
 
 % MPXV7002 nominal sensitivity
-pressure_gain = 1000; % Pa/V - from 
+pressure_gain = 1000; % Pa/V - from
 %https://www.mouser.com/datasheet/2/302/MPXV7002-1127332.pdf
 
 % Calculate pressure difference for every recording and channel
