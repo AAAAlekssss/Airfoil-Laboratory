@@ -281,3 +281,22 @@ for recording_index = 1:num_recordings
         recording_mean_voltage{recording_index} - reference_voltage;
 
 end
+
+%% Static pressure sensor gain
+
+% MPXV7002 nominal sensitivity
+pressure_gain = 1000; % Pa/V - from
+%https://www.mouser.com/datasheet/2/302/MPXV7002-1127332.pdf
+
+% Calculate pressure difference for every recording and channel
+pressure_difference = cell(num_recordings,1);
+
+for recording_index = 1:num_recordings
+
+    pressure_difference{recording_index} = ...
+        pressure_gain .* normalized_voltage{recording_index};
+
+end
+
+fprintf('\nStatic pressure conversion complete.\n');
+fprintf('Nominal pressure gain: %.1f Pa/V\n', pressure_gain);
