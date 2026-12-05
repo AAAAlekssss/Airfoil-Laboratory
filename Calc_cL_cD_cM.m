@@ -7,7 +7,7 @@
     % input alpha in degrees and everything else in SI units
 
     
-    alpha = rad2deg(alpha);
+    alpha = deg2rad(alpha);
     TapLocationsTopXDim = TapLocationsTopX*c;
     TapLocationsBotXDim = TapLocationsBotX*c;
     ClarkXCoordsTopDim = ClarkXCoordsTop*c;
