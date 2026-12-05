@@ -1,5 +1,11 @@
-[cL, cD, cM] = Calc_cL_cD_cM(TapLocationsTopX, TapLocationsBotX, PressureTop, PressureBot, ClarkXCoordsTop, ClarkYCoordsTop, ClarkXCoordsBot, ClarkYCoordsBot);
-    
+[cL, cD, cM] = Calc_cL_cD_cM(TapLocationsTopX, TapLocationsBotX, PressureTop, PressureBot, ClarkXCoordsTop, ClarkYCoordsTop, ClarkXCoordsBot, ClarkYCoordsBot, q, c);
+    % TapLocationsTopX and Y include coordinates of taps from 0 to 1 on the
+    % top. BottomTapLocations is also inclusive of the 0 and 1 taps.
+    % Pressures just correspond to each of these coords.
+    % Same convention for the ClarkX and ClarkY coords, both top and bottom
+    % are inclusive of the 0 and 1 points
+
+
     PressureAtClarkTop = interp1(TapLocationsTopX, PressureTop, ClarkXCoordsTop, 'linear');
     PressureAtClarkBot = interp1(TapLocationsBotX, PressureBot, ClarkXCoordsBot, 'linear');
     
@@ -19,7 +25,6 @@
         Dp = Dp + (s/2) * (PressureAtClarkTop(i) + PressureAtClarkTop(i+1)) * sin(Theta);
         Mp = Mp + (s/2) * (PressureAtClarkTop(i) + PressureAtClarkTop(i+1)) * cos(Theta)* (x2+x1)/2 + (s/2) * (PressureAtClarkTop(i) + PressureAtClarkTop(i+1)) * sin(Theta) * (y1+y2)/2; % LE
     end
-
     
     for i = 1:length(ClarkXCoordsBot)-1
         x1 = ClarkXCoordsBot(i);
