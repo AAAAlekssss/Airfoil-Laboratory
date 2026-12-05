@@ -170,11 +170,6 @@ for recording_index = 1:num_recordings
     data_index = find(strcmp({mat_files.name}, ...
         recording_filenames{recording_index}), 1);
 
-    if isempty(data_index)
-        error('File not found: %s', ...
-            recording_filenames{recording_index});
-    end
-
     % Access previously loaded file
     loaded_data = all_data{data_index};
 
@@ -211,3 +206,52 @@ fprintf('Measurements per recording: %d channels\n', ...
     width(recordings(1).v));
 fprintf('Samples per recording: %d\n', ...
     height(recordings(1).v));
+%% Calculating means and stdevs
+% Preallocate storage
+recording_mean_voltage = cell(num_recordings,1);
+recording_voltage_uncertainty = cell(num_recordings,1);
+recording_effective_sample_size = cell(num_recordings,1);
+
+% Iterate through recordings
+for recording_index = 1:num_recordings
+
+    % Number of channels in recording
+    num_channels = width(recordings(recording_index).v);
+
+    % Preallocate channel results
+    recording_mean_voltage{recording_index} = zeros(1,num_channels);
+    recording_voltage_uncertainty{recording_index} = zeros(1,num_channels);
+    recording_effective_sample_size{recording_index} = zeros(1,num_channels);
+
+    % Calculate mean, uncertainty and effective sample size
+    for channel_index = 1:num_channels
+
+        [recording_mean_voltage{recording_index}(channel_index), ...
+         recording_voltage_uncertainty{recording_index}(channel_index), ...
+         recording_effective_sample_size{recording_index}(channel_index)] = ...
+            mean_std_error(recordings(recording_index).v{:,channel_index});
+
+    end
+
+    fprintf('Processed recording: %s\n', ...
+        recordings(recording_index).filename);
+
+end
+%% Normalize all recordings against first recording
+
+% First recording is the zero reference
+normalization_reference = 1;
+
+% Extract reference mean voltages
+reference_voltage = recording_mean_voltage{normalization_reference};
+
+% Preallocate normalized voltage storage
+normalized_voltage = cell(num_recordings,1);
+
+% Normalize all recordings
+for recording_index = 1:num_recordings
+
+    normalized_voltage{recording_index} = ...
+        recording_mean_voltage{recording_index} - reference_voltage;
+
+end
