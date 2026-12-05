@@ -1,4 +1,4 @@
-[cL, cD, cM] = Calc_CL_CD_CM(TapLocationsTopX, TapLocationsBotX, PressureTop, PressureBot, ClarkXCoordsTop, ClarkYCoordsTop, ClarkXCoordsBot, ClarkYCoordsBot);
+[cL, cD, cM] = Calc_cL_cD_cM(TapLocationsTopX, TapLocationsBotX, PressureTop, PressureBot, ClarkXCoordsTop, ClarkYCoordsTop, ClarkXCoordsBot, ClarkYCoordsBot);
     
     PressureAtClarkTop = interp1(TapLocationsTopX, PressureTop, ClarkXCoordsTop, 'linear');
     PressureAtClarkBot = interp1(TapLocationsBotX, PressureBot, ClarkXCoordsBot, 'linear');
@@ -37,4 +37,4 @@
     cL = Lp / (q * c);
     cD = Dp / (q * c);
     cM = Mp / (q * c^2);
-    
+
