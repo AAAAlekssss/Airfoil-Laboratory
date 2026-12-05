@@ -76,6 +76,27 @@ pitot_intercept_uncertainty = max(abs(pitot_linear_fit(2) - pitot_steep_fit(2)),
 pitot_slope_uncertainty = max(abs(pitot_linear_fit(1) - pitot_steep_fit(1)), ...
     abs(pitot_linear_fit(1) - pitot_shallow_fit(1)));
 
+% Convert the mean P2 voltages to dynamic pressure using the calibration line.
+pitot_dynamic_pressure_pa = polyval(pitot_linear_fit, pitot_mean_voltage);
+pitot_dynamic_pressure_vector_pa = pitot_dynamic_pressure_pa(:).';
+
+% Include uncertainty in both the voltage reading and the plausible fit lines.
+pitot_dynamic_pressure_uncertainty_pa = zeros(size(pitot_mean_voltage));
+for pitot_index = 1:numel(pitot_mean_voltage)
+    nominal_pressure = pitot_dynamic_pressure_pa(pitot_index);
+
+    plausible_pressures = [
+        polyval(pitot_steep_fit, pitot_mean_voltage(pitot_index) - pitot_voltage_uncertainty(pitot_index)), ...
+        polyval(pitot_steep_fit, pitot_mean_voltage(pitot_index) + pitot_voltage_uncertainty(pitot_index)), ...
+        polyval(pitot_shallow_fit, pitot_mean_voltage(pitot_index) - pitot_voltage_uncertainty(pitot_index)), ...
+        polyval(pitot_shallow_fit, pitot_mean_voltage(pitot_index) + pitot_voltage_uncertainty(pitot_index))
+        ];
+    pitot_dynamic_pressure_uncertainty_pa(pitot_index) = ...
+        max(abs(plausible_pressures - nominal_pressure));
+end
+pitot_dynamic_pressure_uncertainty_vector_pa = ...
+    pitot_dynamic_pressure_uncertainty_pa(:).';
+
 figure;
 errorbar(pitot_mean_voltage, manometer_pressure_pa, manometer_pressure_error_pa, 'o', ...
     'DisplayName', 'P2 recordings + 0 Hz baseline');
@@ -108,6 +129,11 @@ fprintf('Pitot P2 plausible y-intercept range: %.6f to %.6f Pa\n', ...
     min(pitot_steep_fit(2), pitot_shallow_fit(2)), ...
     max(pitot_steep_fit(2), pitot_shallow_fit(2)));
 fprintf('Pitot P2 slope uncertainty: +/- %.6f Pa/V\n', pitot_slope_uncertainty);
+for pitot_index = 1:numel(pitot_frequencies)
+    fprintf('Pitot P2 dynamic pressure at %g Hz: %.6f +/- %.6f Pa\n', ...
+        pitot_frequencies(pitot_index), pitot_dynamic_pressure_vector_pa(pitot_index), ...
+        pitot_dynamic_pressure_uncertainty_vector_pa(pitot_index));
+end
 
 %% autocorrelation function and effective sample size calculation
 
@@ -130,7 +156,7 @@ mean_value = mean(samples);
 error_95 = 1.96 * std(samples) / sqrt(n_eff);
 end
 
-%% extract static port data 
+%% extract static port data
 
 % Manually specify the filenames to import from the data folder.
 % Include the .mat extension.
@@ -140,7 +166,7 @@ recording_filenames = {
     'aoa=9_f=20Hz.mat','aoa=10_f=20Hz.mat','aoa=11_f=20Hz.mat','aoa=12_f=20Hz.mat','aoa=13_f=20Hz.mat', ...
     'aoa=14_f=20Hz.mat','aoa=15_f=20Hz.mat','aoa=16_f=20Hz.mat','aoa=17_f=20Hz.mat','aoa=18_f=20Hz.mat', ...
     'aoa=19_f=20Hz.mat','aoa=20_f=20Hz.mat','aoa=8_f=10Hz.mat','aoa=8_f=10Hz2.mat','aoa=8_f=10Hz3.mat','aoa=8_f=15Hz.mat'
-};
+    };
 
 
 % Specify reference recording
