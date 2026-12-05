@@ -48,9 +48,7 @@ pitot_effective_sample_size = zeros(size(pitot_frequencies)); % making a sample 
 
 for pitot_index = 1:numel(pitot_filenames) % go through pitot files
     data_index = find(strcmp({mat_files.name}, pitot_filenames{pitot_index}), 1);
-    [pitot_mean_voltage(pitot_index), pitot_voltage_uncertainty(pitot_index), ...
-        pitot_effective_sample_size(pitot_index)] = ...
-        mean_std_error(all_data{data_index}.v_Pitot);
+    [pitot_mean_voltage(pitot_index), pitot_voltage_uncertainty(pitot_index), pitot_effective_sample_size(pitot_index)] = mean_std_error(all_data{data_index}.v_Pitot);
     fprintf('Pitot %g Hz 95%% voltage uncertainty: %.6g V (N_eff = %.0f)\n', ...
         pitot_frequencies(pitot_index), pitot_voltage_uncertainty(pitot_index), ...
         pitot_effective_sample_size(pitot_index));
@@ -63,7 +61,7 @@ manometer_pressure_error_pa = repmat(Monometer_Error * manometer_to_pa, ...
     1, size(manometer_pressure_pa, 2));
 
 pitot_linear_fit = polyfit(pitot_mean_voltage, manometer_pressure_pa, 1);
-pitot_fit_voltage = linspace(min(pitot_mean_voltage), max(pitot_mean_voltage), 100);
+pitot_fit_voltage = linspace(0, max(pitot_mean_voltage), 100);
 pitot_fit_pressure_pa = polyval(pitot_linear_fit, pitot_fit_voltage); % fitting the best fit line through the error bars
 
 pitot_steep_voltage = [pitot_mean_voltage(1) + pitot_voltage_uncertainty(1), pitot_mean_voltage(end) - pitot_voltage_uncertainty(end)];
@@ -73,6 +71,10 @@ pitot_steep_fit = polyfit(pitot_steep_voltage, pitot_steep_pressure, 1); % fitti
 pitot_shallow_voltage = [pitot_mean_voltage(1) - pitot_voltage_uncertainty(1), pitot_mean_voltage(end) + pitot_voltage_uncertainty(end)];
 pitot_shallow_pressure = [manometer_pressure_pa(1) + manometer_pressure_error_pa(1), manometer_pressure_pa(end) - manometer_pressure_error_pa(end)];
 pitot_shallow_fit = polyfit(pitot_shallow_voltage, pitot_shallow_pressure, 1); % fitting the shallowest plausible line through the error bars
+pitot_intercept_uncertainty = max(abs(pitot_linear_fit(2) - pitot_steep_fit(2)), ...
+    abs(pitot_linear_fit(2) - pitot_shallow_fit(2))); % largest plausible deviation from the best-fit intercept
+pitot_slope_uncertainty = max(abs(pitot_linear_fit(1) - pitot_steep_fit(1)), ...
+    abs(pitot_linear_fit(1) - pitot_shallow_fit(1)));
 
 figure;
 errorbar(pitot_mean_voltage, manometer_pressure_pa, manometer_pressure_error_pa, 'o', ...
@@ -85,6 +87,13 @@ plot(pitot_fit_voltage, polyval(pitot_steep_fit, pitot_fit_voltage), '--', ...
     'DisplayName', 'Steepest plausible fit');
 plot(pitot_fit_voltage, polyval(pitot_shallow_fit, pitot_fit_voltage), ':', ...
     'DisplayName', 'Shallowest plausible fit');
+xline(0, 'k-', 'V = 0', 'HandleVisibility', 'off');
+yline(pitot_linear_fit(2), 'b-', 'Best-fit y-intercept', 'HandleVisibility', 'off');
+yline(pitot_steep_fit(2), 'r--', 'Steep-fit y-intercept', 'HandleVisibility', 'off');
+yline(pitot_shallow_fit(2), 'm:', 'Shallow-fit y-intercept', 'HandleVisibility', 'off');
+plot(0, pitot_linear_fit(2), 'bo', 'MarkerFaceColor', 'b', ...
+    'HandleVisibility', 'off');
+xlim([0, max(pitot_mean_voltage)]);
 grid on;
 xlabel('Mean Pitot voltage (V)');
 ylabel('Manometer pressure (Pa)');
@@ -93,7 +102,12 @@ legend('Location', 'northwest');
 
 fprintf('Pitot P2 linear fit: P = %.6f * V %+.6f Pa\n', ...
     pitot_linear_fit(1), pitot_linear_fit(2));
-fprintf('Pitot P2 fit offset: %.6f Pa\n', pitot_linear_fit(2));
+fprintf('Pitot P2 y-intercept: %.6f Pa +/- %.6f Pa\n', ...
+    pitot_linear_fit(2), pitot_intercept_uncertainty);
+fprintf('Pitot P2 plausible y-intercept range: %.6f to %.6f Pa\n', ...
+    min(pitot_steep_fit(2), pitot_shallow_fit(2)), ...
+    max(pitot_steep_fit(2), pitot_shallow_fit(2)));
+fprintf('Pitot P2 slope uncertainty: +/- %.6f Pa/V\n', pitot_slope_uncertainty);
 
 %% autocorrelation function and effective sample size calculation
 
