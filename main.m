@@ -115,3 +115,85 @@ n_eff = numel(samples) / n_eff_d;
 mean_value = mean(samples);
 error_95 = 1.96 * std(samples) / sqrt(n_eff);
 end
+
+%% extract static port data 
+
+% Manually specify the filenames to import from the data folder.
+% Include the .mat extension.
+recording_filenames = {
+    'aoa=0_f=0Hz.mat','aoa=0_f=20Hz.mat','aoa=1_f=20Hz.mat','aoa=2_f=20Hz.mat','aoa=3_f=20Hz.mat', ...
+    'aoa=4_f=20Hz.mat','aoa=5_f=20Hz.mat','aoa=6_f=20Hz.mat','aoa=7_f=20Hz.mat','aoa=8_f=20Hz.mat', ...
+    'aoa=9_f=20Hz.mat','aoa=10_f=20Hz.mat','aoa=11_f=20Hz.mat','aoa=12_f=20Hz.mat','aoa=13_f=20Hz.mat', ...
+    'aoa=14_f=20Hz.mat','aoa=15_f=20Hz.mat','aoa=16_f=20Hz.mat','aoa=17_f=20Hz.mat','aoa=18_f=20Hz.mat', ...
+    'aoa=19_f=20Hz.mat','aoa=20_f=20Hz.mat','aoa=8_f=10Hz.mat','aoa=8_f=10Hz2.mat','aoa=8_f=10Hz3.mat','aoa=8_f=15Hz.mat'
+};
+
+
+% Specify reference recording
+reference_index = 1;
+
+% Preallocate recording storage
+num_recordings = numel(recording_filenames);
+
+if reference_index < 1 || reference_index > num_recordings || ...
+        reference_index ~= floor(reference_index)
+    error('Invalid reference_index.');
+end
+
+recordings = struct( ...
+    'filename', cell(num_recordings,1), ...
+    't', cell(num_recordings,1), ...
+    'v', cell(num_recordings,1), ...
+    'u_v', cell(num_recordings,1), ...
+    'u_t', cell(num_recordings,1), ...
+    'channel_names', cell(num_recordings,1), ...
+    'is_reference', cell(num_recordings,1));
+
+% Import each recording
+for recording_index = 1:num_recordings
+
+    % Find filename in existing MAT-file list
+    data_index = find(strcmp({mat_files.name}, ...
+        recording_filenames{recording_index}), 1);
+
+    if isempty(data_index)
+        error('File not found: %s', ...
+            recording_filenames{recording_index});
+    end
+
+    % Access previously loaded file
+    loaded_data = all_data{data_index};
+
+    % Extract time and voltage variables
+    recordings(recording_index).filename = ...
+        recording_filenames{recording_index};
+
+    recordings(recording_index).t = loaded_data.t;
+    recordings(recording_index).v = loaded_data.v;
+
+    % Initialize uncertainty storage
+    recordings(recording_index).u_v = ...
+        NaN(height(loaded_data.v), width(loaded_data.v));
+
+    recordings(recording_index).u_t = ...
+        NaN(size(loaded_data.t));
+
+    % Channel identities not yet established
+    recordings(recording_index).channel_names = ...
+        strings(1, width(loaded_data.v));
+
+    % Identify reference recording
+    recordings(recording_index).is_reference = ...
+        (recording_index == reference_index);
+
+end
+
+% Display import summary
+fprintf('\nTimetable data import complete.\n');
+fprintf('Number of recordings imported: %d\n', num_recordings);
+fprintf('Reference recording: %s\n', ...
+    recordings(reference_index).filename);
+fprintf('Measurements per recording: %d channels\n', ...
+    width(recordings(1).v));
+fprintf('Samples per recording: %d\n', ...
+    height(recordings(1).v));
