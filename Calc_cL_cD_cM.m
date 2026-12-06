@@ -5,7 +5,9 @@
     % Same convention for the ClarkX and ClarkY coords, both top and bottom
     % are inclusive of the TE and LE points
     % input alpha in degrees and everything else in SI units
-
+    
+    % might want to change this to just do trapezoid rule using the tap
+    % locations......
     
     alpha = deg2rad(alpha);
     TapLocationsTopXDim = TapLocationsTopX*c;
