@@ -377,3 +377,138 @@ for recording_index = 1:num_recordings
 end
 
 fprintf('\nPressure coefficient calculations complete.\n');
+
+%% Import and nondimensionalize Clark-Y coordinates
+
+airfoil_coordinates = readmatrix( ...
+    fullfile(data_dir, 'Clark_Y_Coordinates.txt'), ...
+    'NumHeaderLines', 1);
+
+% Remove any empty or invalid rows
+airfoil_coordinates = airfoil_coordinates( ...
+    all(isfinite(airfoil_coordinates), 2), :);
+
+% Nondimensionalize coordinates by chord
+airfoil_x = airfoil_coordinates(:,1) ./ chord;
+airfoil_y = airfoil_coordinates(:,2) ./ chord;
+
+% Separate upper and lower surfaces
+upper_mask = airfoil_y >= 0;
+lower_mask = airfoil_y <= 0;
+
+ClarkXCoordsTop = airfoil_x(upper_mask);
+ClarkYCoordsTop = airfoil_y(upper_mask);
+
+ClarkXCoordsBot = airfoil_x(lower_mask);
+ClarkYCoordsBot = airfoil_y(lower_mask);
+
+% Sort each surface in increasing x/c
+[ClarkXCoordsTop, upper_order] = sort(ClarkXCoordsTop);
+ClarkYCoordsTop = ClarkYCoordsTop(upper_order);
+
+[ClarkXCoordsBot, lower_order] = sort(ClarkXCoordsBot);
+ClarkYCoordsBot = ClarkYCoordsBot(lower_order);
+
+%% Format data for Calc_cL_cD_cM
+
+TapLocationsTopX = tap_locations(1:12,1);
+TapLocationsBotX = tap_locations(13:19,1).';
+% Add leading and trailing edge locations to lower taps
+TapLocationsBotX = [0, TapLocationsBotX, 1];
+% Store formatted data for every recording
+CalcData = struct([]);
+
+for recording_index = 1:num_recordings
+
+     % Separate upper and lower pressure coefficients
+    PressureTop = Cp{recording_index}(1:12);
+    PressureBot = Cp{recording_index}(13:19);
+
+    % Extrapolate lower pressure coefficients to x/c = 0 and 1
+    PressureBot = interp1( ...
+        tap_locations(13:19,1), PressureBot, ...
+        TapLocationsBotX, 'linear', 'extrap');
+
+    % Find corresponding dynamic pressure
+    frequency_token = regexp( ...
+        recordings(recording_index).filename, ...
+        'f=(\d+)Hz', 'tokens', 'once');
+
+    fan_frequency = str2double(frequency_token{1});
+
+    pitot_index = find(pitot_frequencies == fan_frequency, 1);
+    q = pitot_dynamic_pressure_vector_pa(pitot_index);
+
+    % Store inputs
+    CalcData(recording_index).TapLocationsTopX = TapLocationsTopX;
+    CalcData(recording_index).TapLocationsBotX = TapLocationsBotX;
+
+    CalcData(recording_index).PressureTop = PressureTop;
+    CalcData(recording_index).PressureBot = PressureBot;
+
+    CalcData(recording_index).ClarkXCoordsTop = ClarkXCoordsTop;
+    CalcData(recording_index).ClarkYCoordsTop = ClarkYCoordsTop;
+    CalcData(recording_index).ClarkXCoordsBot = ClarkXCoordsBot;
+    CalcData(recording_index).ClarkYCoordsBot = ClarkYCoordsBot;
+
+    CalcData(recording_index).q = q;
+    CalcData(recording_index).c = chord/1000;
+end
+%% Plot Cp distributions for all angles of attack
+
+for plot_recording = 1:num_recordings
+
+    % Skip zero-flow reference recording
+    if all(isnan(Cp{plot_recording}))
+        continue;
+    end
+
+    figure;
+    hold on;
+
+    plot(CalcData(plot_recording).TapLocationsTopX, ...
+        Cp{plot_recording}(1:12), ...
+        'bo-', 'LineWidth', 1.5, 'MarkerFaceColor', 'b');
+
+    plot(tap_locations(13:19,1), ...
+        Cp{plot_recording}(13:19), ...
+    'ro-', 'LineWidth', 1.5, 'MarkerFaceColor', 'r');
+   
+    % Connect upper and lower surfaces at ends
+plot([TapLocationsTopX(1), tap_locations(19,1)], ...
+     [Cp{plot_recording}(1), Cp{plot_recording}(19)], ...
+     'r:', 'LineWidth', 1.5);
+plot([TapLocationsTopX(end), tap_locations(13,1)], ...
+     [Cp{plot_recording}(12), Cp{plot_recording}(13)], ...
+     'r:', 'LineWidth', 1.5);
+
+    set(gca, 'YDir', 'reverse');
+
+    xlabel('x/c');
+    ylabel('C_p');
+
+    title(['Pressure Coefficient Distribution: ', ...
+        recordings(plot_recording).filename]);
+
+    legend('Upper surface', 'Lower surface', ...
+        'Location', 'best');
+
+    grid on;
+    hold off;
+
+end
+%% Calculate lift, drag, and moment coefficients
+
+i = plot_recording;
+
+[cL, cD, cM] = Calc_cL_cD_cM( ...
+    CalcData(i).TapLocationsTopX, ...
+    CalcData(i).TapLocationsBotX, ...
+    CalcData(i).PressureTop, ...
+    CalcData(i).PressureBot, ...
+    CalcData(i).ClarkXCoordsTop, ...
+    CalcData(i).ClarkYCoordsTop, ...
+    CalcData(i).ClarkXCoordsBot, ...
+    CalcData(i).ClarkYCoordsBot, ...
+    CalcData(i).q, ...
+    CalcData(i).c);
