@@ -283,7 +283,6 @@ for recording_index = 1:num_recordings
 end
 
 %% Static pressure sensor gain
-
 % MPXV7002 nominal sensitivity
 pressure_gain = 1000; % Pa/V - from
 %https://www.mouser.com/datasheet/2/302/MPXV7002-1127332.pdf
@@ -292,11 +291,89 @@ pressure_gain = 1000; % Pa/V - from
 pressure_difference = cell(num_recordings,1);
 
 for recording_index = 1:num_recordings
-
     pressure_difference{recording_index} = ...
         pressure_gain .* normalized_voltage{recording_index};
+end
+fprintf('Nominal pressure gain: %.1f Pa/V\n', pressure_gain);
+%% Calculate static pressure means and uncertainties
+% sorage of data
+static_pressure_mean = cell(num_recordings,1);
+static_pressure_uncertainty = cell(num_recordings,1);
+static_pressure_effective_sample_size = cell(num_recordings,1);
+
+% Processing recordings
+for recording_index = 1:num_recordings
+
+    % Number of pressure taps
+    num_taps = size(tap_locations,1);
+
+    % Preallocate results
+    static_pressure_mean{recording_index} = zeros(1,num_taps);
+    static_pressure_uncertainty{recording_index} = zeros(1,num_taps);
+    static_pressure_effective_sample_size{recording_index} = zeros(1,num_taps);
+
+    % Process each pressure tap
+    for tap_index = 1:num_taps
+
+        % Extract normalized voltage time history
+        voltage_samples = recordings(recording_index).v{:,tap_index};
+
+        % Subtract the reference recording's mean voltage
+        voltage_samples = voltage_samples - reference_voltage(tap_index);
+
+        % Calculate mean voltage and 95% uncertainty
+        [mean_voltage, voltage_uncertainty, n_eff] = ...
+            mean_std_error(voltage_samples);
+
+        % Convert voltage to pressure
+        static_pressure_mean{recording_index}(tap_index) = pressure_gain * mean_voltage;
+
+        % Convert voltage uncertainty to pressure uncertainty
+        static_pressure_uncertainty{recording_index}(tap_index) = ...
+            abs(pressure_gain) * voltage_uncertainty;
+
+        % Store effective sample size
+        static_pressure_effective_sample_size{recording_index}(tap_index) = n_eff;
+    end
+end
+
+%% Calculate pressure coefficients
+
+% Number of pressure taps
+num_taps = size(tap_locations,1);
+
+% Preallocate Cp storage
+Cp = cell(num_recordings,1);
+
+% Process each recording
+for recording_index = 1:num_recordings
+
+    % Extract fan frequency from filename
+    frequency_token = regexp( ...
+        recordings(recording_index).filename, ...
+        'f=(\d+)Hz', 'tokens', 'once');
+
+    fan_frequency = str2double(frequency_token{1});
+
+    % Find corresponding Pitot dynamic pressure
+    pitot_index = find(pitot_frequencies == fan_frequency, 1);
+
+    if isempty(pitot_index)
+        error('No Pitot calibration found for %g Hz.', fan_frequency);
+    end
+
+    q_inf = pitot_dynamic_pressure_vector_pa(pitot_index);
+
+    % Exclude zero-speed reference
+    if q_inf == 0
+        Cp{recording_index} = NaN(1,num_taps);
+        continue;
+    end
+
+    % Calculate Cp using only the first 19 pressure taps
+    Cp{recording_index} = ...
+        static_pressure_mean{recording_index}(1:num_taps) ./ q_inf;
 
 end
 
-fprintf('\nStatic pressure conversion complete.\n');
-fprintf('Nominal pressure gain: %.1f Pa/V\n', pressure_gain);
+fprintf('\nPressure coefficient calculations complete.\n');
