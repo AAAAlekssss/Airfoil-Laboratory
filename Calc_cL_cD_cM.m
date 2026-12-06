@@ -32,9 +32,9 @@ function [cL, cD, cM] = Calc_cL_cD_cM(PressureTop, PressureBot, q, c, alpha, Tap
     
         Theta = atan((y1 - y2)/(x2 - x1));
         s = norm([x2-x1,y2-y1]);
-        Np = Np + (s/2) * (PressureAtClarkTopDim(i) + PressureAtClarkTopDim(i+1)) * cos(Theta);
-        Ap = Ap + (s/2) * (PressureAtClarkTopDim(i) + PressureAtClarkTopDim(i+1)) * sin(Theta);
-        Mp = Mp + (s/2) * (PressureAtClarkTopDim(i) + PressureAtClarkTopDim(i+1)) * cos(Theta)* (x2+x1)/2 + (s/2) * (PressureAtClarkTopDim(i) + PressureAtClarkTopDim(i+1)) * sin(Theta) * (y1+y2)/2; % LE
+        Np = Np + (s/2) * (PressureAtClarkTop(i) + PressureAtClarkTop(i+1)) * cos(Theta);
+        Ap = Ap + (s/2) * (PressureAtClarkTop(i) + PressureAtClarkTop(i+1)) * sin(Theta);
+        Mp = Mp + (s/2) * (PressureAtClarkTop(i) + PressureAtClarkTop(i+1)) * cos(Theta)* (x2+x1)/2 + (s/2) * (PressureAtClarkTop(i) + PressureAtClarkTop(i+1)) * sin(Theta) * (y1+y2)/2; % LE
     end
     
     for i = 1:length(ClarkXCoordsBot)-1
@@ -45,9 +45,9 @@ function [cL, cD, cM] = Calc_cL_cD_cM(PressureTop, PressureBot, q, c, alpha, Tap
 
         Theta = atan((y1 - y2)/(x2 - x1));
         s = norm([x2-x1,y2-y1]);
-        Np = Np + (s/2) * (PressureAtClarkBotDim(i) + PressureAtClarkBotDim(i+1)) * cos(Theta);
-        Ap = Ap + (s/2) * (PressureAtClarkBotDim(i) + PressureAtClarkBotDim(i+1)) * sin(Theta);
-        Mp = Mp + (s/2) * (PressureAtClarkBotDim(i) + PressureAtClarkBotDim(i+1)) * cos(Theta)* (x2+x1)/2 + (s/2) * (PressureAtClarkBotDim(i) + PressureAtClarkBotDim(i+1)) * sin(Theta) * (y1+y2)/2; % LE
+        Np = Np + (s/2) * (PressureAtClarkBot(i) + PressureAtClarkBot(i+1)) * cos(Theta);
+        Ap = Ap + (s/2) * (PressureAtClarkBot(i) + PressureAtClarkBot(i+1)) * sin(Theta);
+        Mp = Mp + (s/2) * (PressureAtClarkBot(i) + PressureAtClarkBot(i+1)) * cos(Theta)* (x2+x1)/2 + (s/2) * (PressureAtClarkBot(i) + PressureAtClarkBot(i+1)) * sin(Theta) * (y1+y2)/2; % LE
     end
     
     Lp = Np*cos(alpha) - Ap*sin(alpha);
@@ -56,4 +56,3 @@ function [cL, cD, cM] = Calc_cL_cD_cM(PressureTop, PressureBot, q, c, alpha, Tap
     cL = Lp / (q * c);
     cD = Dp / (q * c);
     cM = Mp / (q * c^2);
-
