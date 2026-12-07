@@ -1,4 +1,4 @@
-function [cL, cD, cM] = Calc_cL_cD_cM(PressureTop, PressureBot, q, c, alpha, TapLocationsTopX, TapLocationsBotX, ClarkXCoordsTop, ClarkYCoordsTop, ClarkXCoordsBot, ClarkYCoordsBot);
+function [cL, cD, cM] = Calc_cL_cD_cM(PressureTop, PressureBot, q, c, alpha, TapLocationsTopX, TapLocationsBotX, ClarkXCoordsTop, ClarkYCoordsTop, ClarkXCoordsBot, ClarkYCoordsBot)
     % TapLocationsTopX and Y include nondimensionalized coordinates of taps from LE to TE on the
     % top. BottomTapLocations is also inclusive of the LE and TE taps.
     % Pressures just correspond to each of these coords.

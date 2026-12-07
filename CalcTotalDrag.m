@@ -1,4 +1,4 @@
-function [D, cD] = CalcTotalDrag(RakePressures, RakePositionsy, rho, Uinf, q, PstaticPitot, c);
+function [D, cD] = CalcTotalDrag(RakePressures, RakePositionsy, rho, Uinf, q, PstaticPitot, c)
     % input vector of rake positions in ascending or descending order and
     % corresponding total pressures (what should be measured by rake) and
     % this should calculate Drag and cD for the trial
