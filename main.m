@@ -8,7 +8,6 @@ atmo_p=99550; %Pa - found from the date
 water_density = 999.103; %kg/m^3 - from the temperature of 15 C
 air_density = 1.202935; %kg/m^3
 
-
 %% nondimesnionalizing
 tap_locations = zeros(19,2);
 tap_locations(:,1) = [0,3,6,10,15,20,30,40,55,70,85,100,90,60,40,30,20,10,5];
@@ -23,7 +22,6 @@ tap_locations = tap_locations./chord; % now everything is in relation to the cho
 f_s = 4096; %Hz, given
 t_s = 30; %s, given
 data_dir = fullfile(fileparts(mfilename('fullpath')), 'data'); %% making it genera for everyone to run
-project_dir = fileparts(mfilename('fullpath'));
 mat_files = dir(fullfile(data_dir, '*.mat')); %% taking out .mat files from the data folder
 all_data = cell(numel(mat_files), 1); %% making an array
 for file_index = 1:numel(mat_files) %% iterate
@@ -59,8 +57,7 @@ end
 manometer_mmH2O = Manometer_P(1, 1:4);
 manometer_to_pa = water_density * 9.81 / 1000;
 manometer_pressure_pa = manometer_mmH2O * manometer_to_pa;
-manometer_pressure_error_pa = repmat(Monometer_Error * manometer_to_pa, ...
-    1, size(manometer_pressure_pa, 2));
+manometer_pressure_error_pa = repmat(Monometer_Error * manometer_to_pa, 1, size(manometer_pressure_pa, 2));
 
 pitot_linear_fit = polyfit(pitot_mean_voltage, manometer_pressure_pa, 1);
 pitot_fit_voltage = linspace(0, max(pitot_mean_voltage), 100);
@@ -125,7 +122,7 @@ legend('Location', 'northwest');
 
 fprintf('Pitot P2 linear fit: P = %.6f * V %+.6f Pa\n', ...
     pitot_linear_fit(1), pitot_linear_fit(2));
-fprintf('Pitot P2 y-instercept: %.6f Pa +/- %.6f Pa\n', ...
+fprintf('Pitot P2 y-intercept: %.6f Pa +/- %.6f Pa\n', ...
     pitot_linear_fit(2), pitot_intercept_uncertainty);
 fprintf('Pitot P2 plausible y-intercept range: %.6f to %.6f Pa\n', ...
     min(pitot_steep_fit(2), pitot_shallow_fit(2)), ...
@@ -136,9 +133,6 @@ for pitot_index = 1:numel(pitot_frequencies)
         pitot_frequencies(pitot_index), pitot_dynamic_pressure_vector_pa(pitot_index), ...
         pitot_dynamic_pressure_uncertainty_vector_pa(pitot_index));
 end
-
-
-%% autocorrelation function and effective sample size calculation
 %% extract static port data
 
 % Manually specify the filenames to import from the data folder.
@@ -150,7 +144,6 @@ recording_filenames = {
     'aoa=14_f=20Hz.mat','aoa=15_f=20Hz.mat','aoa=16_f=20Hz.mat','aoa=17_f=20Hz.mat','aoa=18_f=20Hz.mat', ...
     'aoa=19_f=20Hz.mat','aoa=20_f=20Hz.mat','aoa=8_f=10Hz.mat','aoa=8_f=10Hz2.mat','aoa=8_f=10Hz3.mat','aoa=8_f=15Hz.mat'
     };
-
 
 % Specify reference recording
 reference_index = 1;
@@ -207,12 +200,8 @@ for recording_index = 1:num_recordings
 end
 
 % Display import summary
-fprintf('\nTimetable data import complete.\n');
-fprintf('Number of recordings imported: %d\n', num_recordings);
 fprintf('Reference recording: %s\n', ...
     recordings(reference_index).filename);
-fprintf('Measurements per recording: %d channels\n', ...
-    width(recordings(1).v));
 fprintf('Samples per recording: %d\n', ...
     height(recordings(1).v));
 %% Calculating means and stdevs
@@ -239,12 +228,7 @@ for recording_index = 1:num_recordings
             recording_voltage_uncertainty{recording_index}(channel_index), ...
             recording_effective_sample_size{recording_index}(channel_index)] = ...
             mean_std_error(recordings(recording_index).v{:,channel_index});
-
     end
-
-    fprintf('Processed recording: %s\n', ...
-        recordings(recording_index).filename);
-
 end
 %% Normalize all recordings against first recording
 
@@ -355,16 +339,15 @@ for recording_index = 1:num_recordings
 
     % Calculate Cp using only the first 19 pressure taps
     Cp{recording_index} = ...
-        static_pressure_mean{recording_index}(1:num_taps) ./ q_inf
+        static_pressure_mean{recording_index}(1:num_taps) ./ q_inf;
 
 end
-
 fprintf('\nPressure coefficient calculations complete.\n');
 
 %% Import and nondimensionalize Clark-Y coordinates
 
 airfoil_coordinates = readmatrix( ...
-    fullfile(project_dir, 'Clark_Y_Coordinates.txt'), ...
+    fullfile(data_dir, 'Clark_Y_Coordinates.txt'), ...
     'NumHeaderLines', 1);
 
 % Remove any empty or invalid rows
@@ -403,7 +386,7 @@ CalcData = struct([]);
 
 for recording_index = 1:num_recordings
 
-    % Separate upper and lower pressure coefficients
+     % Separate upper and lower pressure coefficients
     PressureTop = Cp{recording_index}(1:12);
     PressureBot = Cp{recording_index}(13:19);
 
@@ -453,16 +436,17 @@ for plot_recording = 1:num_recordings
         Cp{plot_recording}(1:12), ...
         'bo-', 'LineWidth', 1.5, 'MarkerFaceColor', 'b');
 
-    lower_x = CalcData(plot_recording).TapLocationsBotX;
-    lower_cp = CalcData(plot_recording).PressureBot;
-    [lower_x, lower_order] = sort(lower_x);
-    lower_cp = lower_cp(lower_order);
-    lower_x_plot = linspace(0, 1, 400);
-    lower_cp_plot = interp1(lower_x, lower_cp, lower_x_plot, 'linear');
-
-    plot(lower_x_plot, lower_cp_plot, 'r-', 'LineWidth', 1.5);
-    plot(tap_locations(13:19,1), Cp{plot_recording}(13:19), ...
-        'ro', 'MarkerFaceColor', 'r');
+    plot(tap_locations(13:19,1), ...
+        Cp{plot_recording}(13:19), ...
+    'ro-', 'LineWidth', 1.5, 'MarkerFaceColor', 'r');
+   
+    % Connect upper and lower surfaces at ends
+plot([TapLocationsTopX(1), tap_locations(19,1)], ...
+     [Cp{plot_recording}(1), Cp{plot_recording}(19)], ...
+     'r:', 'LineWidth', 1.5);
+plot([TapLocationsTopX(end), tap_locations(13,1)], ...
+     [Cp{plot_recording}(12), Cp{plot_recording}(13)], ...
+     'r:', 'LineWidth', 1.5);
 
     set(gca, 'YDir', 'reverse');
 
