@@ -23,6 +23,7 @@ tap_locations = tap_locations./chord; % now everything is in relation to the cho
 f_s = 4096; %Hz, given
 t_s = 30; %s, given
 data_dir = fullfile(fileparts(mfilename('fullpath')), 'data'); %% making it genera for everyone to run
+project_dir = fileparts(mfilename('fullpath'));
 mat_files = dir(fullfile(data_dir, '*.mat')); %% taking out .mat files from the data folder
 all_data = cell(numel(mat_files), 1); %% making an array
 for file_index = 1:numel(mat_files) %% iterate
@@ -141,21 +142,44 @@ end
 
 function [mean_value, error_95, n_eff] = mean_std_error(samples)
 samples = samples(:);
-centered_samples = samples - mean(samples);
-variance_sum = sum(centered_samples .^ 2);
+valid_samples = samples(~isnan(samples));
+num_valid = numel(valid_samples);
+
+if num_valid == 0
+    mean_value = NaN;
+    error_95 = NaN;
+    n_eff = NaN;
+    return;
+end
+
+mean_value = mean(valid_samples);
+centered_samples = samples - mean_value;
+valid_mask = ~isnan(samples);
+variance_sum = sum(centered_samples(valid_mask) .^ 2);
+
+if variance_sum == 0
+    n_eff = num_valid;
+    error_95 = 0;
+    return;
+end
 
 num_lags = min(20, numel(samples) - 1);
 acf_sum = 0;
 for lag = 1:num_lags
-    acf_sum = acf_sum + ...
-        sum(centered_samples(1:end-lag) .* centered_samples(1+lag:end)) ...
-        / variance_sum;
+    lagged_valid = valid_mask(1:end-lag) & valid_mask(1+lag:end);
+    lagged_samples = centered_samples(1:end-lag);
+    lead_samples = centered_samples(1+lag:end);
+    num_valid_pairs = nnz(lagged_valid);
+    if num_valid_pairs > 0
+        acf_sum = acf_sum + ...
+            sum(lagged_samples(lagged_valid) .* lead_samples(lagged_valid)) ...
+            / variance_sum * (numel(lagged_valid) / num_valid_pairs);
+    end
 end
 n_eff_d = 1 + 2 * acf_sum;
 
-n_eff = numel(samples) / n_eff_d;
-mean_value = mean(samples);
-error_95 = 1.96 * std(samples) / sqrt(n_eff);
+n_eff = min(num_valid, max(1, num_valid / n_eff_d));
+error_95 = 1.96 * std(valid_samples) / sqrt(n_eff);
 end
 
 %% extract static port data
@@ -383,7 +407,7 @@ fprintf('\nPressure coefficient calculations complete.\n');
 %% Import and nondimensionalize Clark-Y coordinates
 
 airfoil_coordinates = readmatrix( ...
-    fullfile(data_dir, 'Clark_Y_Coordinates.txt'), ...
+    fullfile(project_dir, 'Clark_Y_Coordinates.txt'), ...
     'NumHeaderLines', 1);
 
 % Remove any empty or invalid rows
@@ -422,7 +446,7 @@ CalcData = struct([]);
 
 for recording_index = 1:num_recordings
 
-     % Separate upper and lower pressure coefficients
+    % Separate upper and lower pressure coefficients
     PressureTop = Cp{recording_index}(1:12);
     PressureBot = Cp{recording_index}(13:19);
 
@@ -472,17 +496,16 @@ for plot_recording = 1:num_recordings
         Cp{plot_recording}(1:12), ...
         'bo-', 'LineWidth', 1.5, 'MarkerFaceColor', 'b');
 
-    plot(tap_locations(13:19,1), ...
-        Cp{plot_recording}(13:19), ...
-    'ro-', 'LineWidth', 1.5, 'MarkerFaceColor', 'r');
-   
-    % Connect upper and lower surfaces at ends
-plot([TapLocationsTopX(1), tap_locations(19,1)], ...
-     [Cp{plot_recording}(1), Cp{plot_recording}(19)], ...
-     'r:', 'LineWidth', 1.5);
-plot([TapLocationsTopX(end), tap_locations(13,1)], ...
-     [Cp{plot_recording}(12), Cp{plot_recording}(13)], ...
-     'r:', 'LineWidth', 1.5);
+    lower_x = CalcData(plot_recording).TapLocationsBotX;
+    lower_cp = CalcData(plot_recording).PressureBot;
+    [lower_x, lower_order] = sort(lower_x);
+    lower_cp = lower_cp(lower_order);
+    lower_x_plot = linspace(0, 1, 400);
+    lower_cp_plot = interp1(lower_x, lower_cp, lower_x_plot, 'linear');
+
+    plot(lower_x_plot, lower_cp_plot, 'r-', 'LineWidth', 1.5);
+    plot(tap_locations(13:19,1), Cp{plot_recording}(13:19), ...
+        'ro', 'MarkerFaceColor', 'r');
 
     set(gca, 'YDir', 'reverse');
 
