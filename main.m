@@ -505,22 +505,31 @@ for i = 1:num_recordings
     CalcData(i).cM = cM;
 
 end
-%% Calculate Reynolds Number
+%% Calculate Reynolds Number and Mach Number
 
-% Dynamic viscosity of air
-air_dynamic_viscosity = 1.81e-5; % Pa*s (approximately 20 C)
+% Atmospheric properties at 15 C
+air_temperature = 15 + 273.15;       % K
+air_dynamic_viscosity = 1.789e-5;    % Pa*s
+gamma = 1.4;
+R_air = 287.05;                      % J/(kg*K)
 
 % Convert chord to metres
 chord_m = chord / 1000;
 
-% Calculate freestream velocity for each fan frequency
+% Calculate speed of sound
+speed_of_sound = sqrt(gamma * R_air * air_temperature);
+
+% Calculate freestream velocity
 pitot_velocity = sqrt( ...
     2 .* pitot_dynamic_pressure_vector_pa ./ air_density);
 
-% Calculate Reynolds number for each fan frequency
+% Calculate Reynolds number
 Reynolds_number = ...
     (air_density .* pitot_velocity .* chord_m) ...
     ./ air_dynamic_viscosity;
+
+% Calculate Mach number
+Mach_number = pitot_velocity ./ speed_of_sound;
 
 % Store results for each recording
 for recording_index = 1:num_recordings
@@ -534,17 +543,23 @@ for recording_index = 1:num_recordings
     pitot_index = find(pitot_frequencies == fan_frequency, 1);
 
     recordings(recording_index).V_inf = pitot_velocity(pitot_index);
-
     recordings(recording_index).Re_c = Reynolds_number(pitot_index);
+    recordings(recording_index).Mach = Mach_number(pitot_index);
 
 end
 
-% Display Reynolds numbers
-fprintf('\nReynolds Numbers:\n');
+% Display results
+fprintf('\nFreestream Flow Properties:\n');
+fprintf('Speed of sound: %.2f m/s\n\n', speed_of_sound);
+
+fprintf('Fan Hz\tVelocity (m/s)\tReynolds Number\tMach Number\n');
 
 for i = 1:length(pitot_frequencies)
-    fprintf('Fan frequency %g Hz: V = %.3f m/s, Re_c = %.0f\n', ...
+
+    fprintf('%g\t%.3f\t\t%.0f\t\t%.4f\n', ...
         pitot_frequencies(i), ...
         pitot_velocity(i), ...
-        Reynolds_number(i));
+        Reynolds_number(i), ...
+        Mach_number(i));
+
 end
