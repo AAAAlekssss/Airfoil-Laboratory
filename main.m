@@ -8,6 +8,17 @@ atmo_p=99550; %Pa - found from the date
 water_density = 999.103; %kg/m^3 - from the temperature of 15 C
 air_density = 1.202935; %kg/m^3
 
+okabe_ito_colors = [
+    0.000 0.000 0.000;  % Black
+    0.902 0.624 0.000;  % Orange
+    0.337 0.706 0.914;  % Sky blue
+    0.000 0.620 0.451;  % Bluish green
+    0.941 0.894 0.259;  % Yellow
+    0.000 0.447 0.698;  % Blue
+    0.835 0.369 0.000;  % Vermillion
+    0.800 0.475 0.655;  % Reddish purple
+    ];
+
 %% nondimesnionalizing
 tap_locations = zeros(19,2);
 tap_locations(:,1) = [0,3,6,10,15,20,30,40,55,70,85,100,90,60,40,30,20,10,5];
@@ -108,19 +119,28 @@ pitot_dynamic_pressure_uncertainty_vector_pa = ...
 
 % Plot calibration
 figure;
+colororder(okabe_ito_colors);
 errorbar(pitot_mean_voltage, manometer_pressure_pa, manometer_pressure_error_pa, 'o', ...
+    'Color', okabe_ito_colors(2,:), ...
+    'MarkerFaceColor', okabe_ito_colors(2,:), ...
     'DisplayName', 'P2 recordings + 0 Hz baseline');
 hold on;
 errorbar(pitot_mean_voltage, manometer_pressure_pa, pitot_voltage_uncertainty, ...
-    'horizontal', 'LineStyle', 'none', 'HandleVisibility', 'off');
-plot(pitot_fit_voltage, pitot_fit_pressure_pa, '-', 'DisplayName', 'Linear fit');
+    'horizontal', 'LineStyle', 'none', 'Color', okabe_ito_colors(2,:), ...
+    'HandleVisibility', 'off');
+plot(pitot_fit_voltage, pitot_fit_pressure_pa, '-', ...
+    'Color', okabe_ito_colors(6,:), 'DisplayName', 'Linear fit');
 plot(pitot_fit_voltage, polyval(pitot_steep_fit, pitot_fit_voltage), '--', ...
-    'DisplayName', 'Steepest plausible fit');
+    'Color', okabe_ito_colors(3,:), 'DisplayName', 'Steepest plausible fit');
 plot(pitot_fit_voltage, polyval(pitot_shallow_fit, pitot_fit_voltage), ':', ...
-    'DisplayName', 'Shallowest plausible fit');
-xline(pitot_voltage_offset, 'k-', '0 Hz baseline', 'HandleVisibility', 'off');
-yline(0, 'b-', 'Zero pressure offset', 'HandleVisibility', 'off');
-plot(pitot_voltage_offset, 0, 'bo', 'MarkerFaceColor', 'b', ...
+    'Color', okabe_ito_colors(4,:), 'DisplayName', 'Shallowest plausible fit');
+xline(pitot_voltage_offset, '-', 'Color', okabe_ito_colors(1,:), ...
+    'Label', '0 Hz baseline', 'HandleVisibility', 'off');
+yline(0, '-', 'Color', okabe_ito_colors(6,:), ...
+    'Label', 'Zero pressure offset', 'HandleVisibility', 'off');
+plot(pitot_voltage_offset, 0, 'o', ...
+    'Color', okabe_ito_colors(6,:), ...
+    'MarkerFaceColor', okabe_ito_colors(6,:), ...
     'HandleVisibility', 'off');
 xlim([0, max(pitot_mean_voltage)]);
 grid on;
@@ -439,15 +459,10 @@ if any(rake_available)
 
     profile_angles = [12,13,14,15,20];
 
-    profile_colors = [
-        0.902 0.624 0.000;  % Okabe-Ito orange
-        0.000 0.620 0.451;  % Okabe-Ito green
-        0.000 0.447 0.698;  % Okabe-Ito blue
-        0.800 0.475 0.655;  % Okabe-Ito reddish purple
-        0.835 0.369 0.000;  % Okabe-Ito vermillion
-        ];
+    profile_colors = okabe_ito_colors([2,4,6,8,7],:);
 
     figure;
+    colororder(okabe_ito_colors);
     hold on;
     for recording_index = 1:numel(rake_velocities)
         if ~rake_available(recording_index) || isempty(rake_velocities{recording_index})
@@ -520,7 +535,10 @@ if any(rake_available)
     rake_cd_values = rake_cd_values(sort_idx);
 
     figure;
-    plot(rake_alpha_values, rake_cd_values, 'o-', 'LineWidth',1.5);
+    colororder(okabe_ito_colors);
+    plot(rake_alpha_values, rake_cd_values, 'o-', ...
+        'Color', okabe_ito_colors(6,:), 'MarkerFaceColor', okabe_ito_colors(6,:), ...
+        'LineWidth',1.5);
     grid on;
     xlabel('Angle of Attack, \alpha (deg)');
     ylabel('Total Drag Coefficient, C_D');
@@ -615,23 +633,53 @@ for plot_recording = 1:num_recordings
     end
 
     figure;
+    colororder(okabe_ito_colors);
     hold on;
 
     plot(CalcData(plot_recording).TapLocationsTopX, ...
         Cp{plot_recording}(1:12), ...
-        'bo-', 'LineWidth', 1.5, 'MarkerFaceColor', 'b');
+        'o-', 'Color', okabe_ito_colors(6,:), ...
+        'LineWidth', 1.5, 'MarkerFaceColor', okabe_ito_colors(6,:));
 
     plot(tap_locations(13:19,1), ...
         Cp{plot_recording}(13:19), ...
-        'ro-', 'LineWidth', 1.5, 'MarkerFaceColor', 'r');
+        'o-', 'Color', okabe_ito_colors(2,:), ...
+        'LineWidth', 1.5, 'MarkerFaceColor', okabe_ito_colors(2,:));
+
+    aoa_token = regexp(recordings(plot_recording).filename, ...
+        'aoa=(-?\d+(?:\.\d+)?)', 'tokens', 'once');
+    frequency_token = regexp(recordings(plot_recording).filename, ...
+        'f=(\d+)Hz', 'tokens', 'once');
+    alpha = str2double(aoa_token{1});
+    fan_frequency = str2double(frequency_token{1});
+
+    xfoil_file = fullfile(data_dir, ...
+        sprintf('cp_alfa_%g_%dHz.txt', alpha, fan_frequency));
+    if ~isfile(xfoil_file)
+        xfoil_file = fullfile(data_dir, sprintf('cp_alfa_%g.txt', alpha));
+    end
+
+    if isfile(xfoil_file)
+        xfoil_data = readmatrix(xfoil_file, ...
+            'FileType', 'text', 'NumHeaderLines', 3);
+        valid_xfoil_rows = all(isfinite(xfoil_data(:,[1,3])), 2);
+        if ~any(valid_xfoil_rows)
+            error('XFOIL Cp file contains no valid x/Cp data: %s', xfoil_file);
+        end
+
+        plot(xfoil_data(valid_xfoil_rows,1), ...
+            xfoil_data(valid_xfoil_rows,3), '--', ...
+            'Color', okabe_ito_colors(1,:), ...
+            'LineWidth', 1.5);
+    end
 
     % Connect upper and lower surfaces at ends
     plot([TapLocationsTopX(1), tap_locations(19,1)], ...
         [Cp{plot_recording}(1), Cp{plot_recording}(19)], ...
-        'r:', 'LineWidth', 1.5);
+        ':', 'Color', okabe_ito_colors(2,:), 'LineWidth', 1.5);
     plot([TapLocationsTopX(end), tap_locations(13,1)], ...
         [Cp{plot_recording}(12), Cp{plot_recording}(13)], ...
-        'r:', 'LineWidth', 1.5);
+        ':', 'Color', okabe_ito_colors(2,:), 'LineWidth', 1.5);
 
     set(gca, 'YDir', 'reverse');
 
@@ -641,8 +689,13 @@ for plot_recording = 1:num_recordings
     title(['Pressure Coefficient Distribution: ', ...
         recordings(plot_recording).filename]);
 
-    legend('Upper surface', 'Lower surface', ...
-        'Location', 'best');
+    if isfile(xfoil_file)
+        legend('Upper surface', 'Lower surface', 'XFOIL', ...
+            'Location', 'best');
+    else
+        legend('Upper surface', 'Lower surface', ...
+            'Location', 'best');
+    end
 
     grid on;
     hold off;
@@ -718,7 +771,9 @@ cM_values = cM_values(sort_idx);
 
 %% Lift Coefficient
 figure;
-plot(alpha_values, cL_values, 'o-', 'LineWidth', 1.5);
+colororder(okabe_ito_colors);
+plot(alpha_values, cL_values, 'o-', 'Color', okabe_ito_colors(6,:), ...
+    'MarkerFaceColor', okabe_ito_colors(6,:), 'LineWidth', 1.5);
 grid on;
 xlabel('Angle of Attack, \alpha (deg)');
 ylabel('Lift Coefficient, C_L');
@@ -726,7 +781,9 @@ title('Lift Coefficient vs. Angle of Attack');
 
 %% Drag Coefficient
 figure;
-plot(alpha_values, cD_values, 'o-', 'LineWidth', 1.5);
+colororder(okabe_ito_colors);
+plot(alpha_values, cD_values, 'o-', 'Color', okabe_ito_colors(7,:), ...
+    'MarkerFaceColor', okabe_ito_colors(7,:), 'LineWidth', 1.5);
 grid on;
 xlabel('Angle of Attack, \alpha (deg)');
 ylabel('Drag Coefficient, C_D');
@@ -734,7 +791,9 @@ title('Drag Coefficient vs. Angle of Attack');
 
 %% Moment Coefficient
 figure;
-plot(alpha_values, cM_values, 'o-', 'LineWidth', 1.5);
+colororder(okabe_ito_colors);
+plot(alpha_values, cM_values, 'o-', 'Color', okabe_ito_colors(4,:), ...
+    'MarkerFaceColor', okabe_ito_colors(4,:), 'LineWidth', 1.5);
 grid on;
 xlabel('Angle of Attack, \alpha (deg)');
 ylabel('Moment Coefficient, C_M');
@@ -793,10 +852,10 @@ fprintf('Fan Hz\tVelocity (m/s)\tReynolds Number\tMach Number\n');
 
 for i = 1:length(pitot_frequencies)
 
-fprintf('%g\t%.3f\t\t%.0f\t\t%.4f\n', ...
-    pitot_frequencies(i), ...
-    pitot_velocity(i), ...
-    Reynolds_number(i), ...
-    Mach_number(i));
+    fprintf('%g\t%.3f\t\t%.0f\t\t%.4f\n', ...
+        pitot_frequencies(i), ...
+        pitot_velocity(i), ...
+        Reynolds_number(i), ...
+        Mach_number(i));
 
 end

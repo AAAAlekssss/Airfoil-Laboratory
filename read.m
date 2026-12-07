@@ -9,7 +9,7 @@ if x(1) ~= x(end) || y(1) ~= y(end)
     y(end+1) = y(1);
 end
 
-plot(x,y)
+plot(x,y,'Color',[0.000 0.447 0.698],'LineWidth',1.5)
 axis equal
 grid on
 xlabel("X")
