@@ -514,6 +514,67 @@ for i = 1:num_recordings
     CalcData(i).cM = cM;
 
 end
+
+
+%% Plot Lift, Drag, and Moment Coefficients vs Angle of Attack
+
+alpha_values = [];
+cL_values = [];
+cD_values = [];
+cM_values = [];
+
+for i = 2:21
+
+    if isnan(CalcData(i).cL)
+        continue;
+    end
+
+    % Extract angle of attack from filename
+    aoa_token = regexp(recordings(i).filename, ...
+        'aoa=(-?\d+(?:\.\d+)?)', 'tokens', 'once');
+
+    alpha = str2double(aoa_token{1});
+
+    alpha_values(end+1) = alpha;
+    cL_values(end+1) = CalcData(i).cL;
+    cD_values(end+1) = CalcData(i).cD;
+    cM_values(end+1) = CalcData(i).cM;
+
+end
+
+% Sort by angle of attack
+[alpha_values, sort_idx] = sort(alpha_values);
+
+cL_values = cL_values(sort_idx);
+cD_values = cD_values(sort_idx);
+cM_values = cM_values(sort_idx);
+
+%% Lift Coefficient
+figure;
+plot(alpha_values, cL_values, 'o-', 'LineWidth', 1.5);
+grid on;
+xlabel('Angle of Attack, \alpha (deg)');
+ylabel('Lift Coefficient, C_L');
+title('Lift Coefficient vs. Angle of Attack');
+
+%% Drag Coefficient
+figure;
+plot(alpha_values, cD_values, 'o-', 'LineWidth', 1.5);
+grid on;
+xlabel('Angle of Attack, \alpha (deg)');
+ylabel('Drag Coefficient, C_D');
+title('Drag Coefficient vs. Angle of Attack');
+
+%% Moment Coefficient
+figure;
+plot(alpha_values, cM_values, 'o-', 'LineWidth', 1.5);
+grid on;
+xlabel('Angle of Attack, \alpha (deg)');
+ylabel('Moment Coefficient, C_M');
+title('Moment Coefficient vs. Angle of Attack');
+
+
+
 %% Calculate Reynolds Number and Mach Number
 
 % Atmospheric properties at 15 C
