@@ -343,6 +343,22 @@ for recording_index = 1:num_recordings
     % Calculate Cp using only the first 19 pressure taps
     Cp{recording_index} = ...
         static_pressure_mean{recording_index}(1:num_taps) ./ q_inf;
+     % Identify infinite Cp values and check pressure offsets
+    infinite_taps = find(isinf(Cp{recording_index}));
+
+   for tap_index = infinite_taps
+
+        pressure_offset = ...
+            static_pressure_mean{recording_index}(tap_index);
+
+         if abs(pressure_offset) > 1
+        fprintf(['WARNING: Infinite Cp and pressure offset exceeds 1 mV: ', ...
+            '%s, Tap %d, Offset = %.4f Pa\n'], ...
+            recordings(recording_index).filename, ...
+            tap_index, pressure_offset);
+         end
+    end
+
 
 end
 fprintf('\nPressure coefficient calculations complete.\n');
