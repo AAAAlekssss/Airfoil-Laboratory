@@ -239,6 +239,7 @@ for recording_index = 1:num_recordings
             mean_std_error(recordings(recording_index).v{:,channel_index});
     end
 end
+recording_effective_sample_size
 %% Normalize all recordings against first recording
 
 % First recording is the zero reference
