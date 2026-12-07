@@ -17,37 +17,37 @@ function [cL, cD, cM] = Calc_cL_cD_cM(PressureTop, PressureBot, q, c, alpha, Tap
     ClarkXCoordsBotDim = ClarkXCoordsBot*c;
     ClarkYCoordsBotDim = ClarkYCoordsBot*c;
    
-    PressureAtClarkTop = interp1(TapLocationsTopXDim, PressureTop, ClarkXCoordsTopDim, 'linear');
-    PressureAtClarkBot = interp1(TapLocationsBotXDim, PressureBot, ClarkXCoordsBotDim, 'linear');
+    TapLocationsTopYDim = interp1(ClarkXCoordsTopDim, ClarkYCoordsTopDim, TapLocationsTopXDim, 'linear');
+    TapLocationsBotYDim = interp1(ClarkXCoordsBotDim, ClarkYCoordsBotDim, TapLocationsBotXDim, 'linear');
     
     Np = 0;
     Ap = 0;
     Mp = 0;
     
-    for i = 1:length(ClarkXCoordsTop)-1
-        x1 = ClarkXCoordsTopDim(i);
-        y1 = ClarkYCoordsTopDim(i);
-        x2 = ClarkXCoordsTopDim(i+1);
-        y2 = ClarkYCoordsTopDim(i+1);
+    for i = 1:length(TapLocationsTopXDim)-1
+        x1 = TapLocationsTopXDim(i);
+        y1 = TapLocationsTopYDim(i);
+        x2 = TapLocationsTopXDim(i+1);
+        y2 = TapLocationsTopYDim(i+1);
     
         Theta = atan((y1 - y2)/(x2 - x1));
         s = norm([x2-x1,y2-y1]);
-        Np = Np + (s/2) * (PressureAtClarkTop(i) + PressureAtClarkTop(i+1)) * cos(Theta);
-        Ap = Ap + (s/2) * (PressureAtClarkTop(i) + PressureAtClarkTop(i+1)) * sin(Theta);
-        Mp = Mp + (s/2) * (PressureAtClarkTop(i) + PressureAtClarkTop(i+1)) * cos(Theta)* (x2+x1)/2 + (s/2) * (PressureAtClarkTop(i) + PressureAtClarkTop(i+1)) * sin(Theta) * (y1+y2)/2; % LE
+        Np = Np + (s/2) * (PressureTop(i) + PressureTop(i+1)) * cos(Theta);
+        Ap = Ap + (s/2) * (PressureTop(i) + PressureTop(i+1)) * sin(Theta);
+        Mp = Mp + (s/2) * (PressureTop(i) + PressureTop(i+1)) * cos(Theta)* (x2+x1)/2 + (s/2) * (PressureTop(i) + PressureTop(i+1)) * sin(Theta) * (y1+y2)/2; % LE
     end
     
-    for i = 1:length(ClarkXCoordsBot)-1
-        x1 = ClarkXCoordsBotDim(i);
-        y1 = ClarkYCoordsBotDim(i);
-        x2 = ClarkXCoordsBotDim(i+1);
-        y2 = ClarkYCoordsBotDim(i+1);
+    for i = 1:length(TapLocationsBotYDim)-1
+        x1 = TapLocationsTopXDim(i);
+        y1 = TapLocationsTopYDim(i);
+        x2 = TapLocationsTopXDim(i+1);
+        y2 = TapLocationsTopYDimm(i+1);
 
         Theta = atan((y1 - y2)/(x2 - x1));
         s = norm([x2-x1,y2-y1]);
-        Np = Np + (s/2) * (PressureAtClarkBot(i) + PressureAtClarkBot(i+1)) * cos(Theta);
-        Ap = Ap + (s/2) * (PressureAtClarkBot(i) + PressureAtClarkBot(i+1)) * sin(Theta);
-        Mp = Mp + (s/2) * (PressureAtClarkBot(i) + PressureAtClarkBot(i+1)) * cos(Theta)* (x2+x1)/2 + (s/2) * (PressureAtClarkBot(i) + PressureAtClarkBot(i+1)) * sin(Theta) * (y1+y2)/2; % LE
+        Np = Np + (s/2) * (PressureBot(i) + PressureBot(i+1)) * cos(Theta);
+        Ap = Ap + (s/2) * (PressureBot(i) + PressureBot(i+1)) * sin(Theta);
+        Mp = Mp + (s/2) * (PressureBot(i) + PressureBot(i+1)) * cos(Theta)* (x2+x1)/2 + (s/2) * (PressureBot(i) + PressureBot(i+1)) * sin(Theta) * (y1+y2)/2; % LE
     end
     
     Lp = Np*cos(alpha) - Ap*sin(alpha);
