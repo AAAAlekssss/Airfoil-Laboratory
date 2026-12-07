@@ -54,48 +54,59 @@ for pitot_index = 1:numel(pitot_filenames) % go through pitot files
         pitot_effective_sample_size(pitot_index));
 end
 
+% Convert manometer readings from mmH2O to Pa
 manometer_mmH2O = Manometer_P(1, 1:4);
 manometer_to_pa = water_density * 9.81 / 1000;
 manometer_pressure_pa = manometer_mmH2O * manometer_to_pa;
 manometer_pressure_error_pa = repmat(Monometer_Error * manometer_to_pa, 1, size(manometer_pressure_pa, 2));
 
-pitot_linear_fit = polyfit(pitot_mean_voltage, manometer_pressure_pa, 1);
-pitot_fit_voltage = linspace(0, max(pitot_mean_voltage), 100);
-pitot_fit_pressure_pa = polyval(pitot_linear_fit, pitot_fit_voltage); % fitting the best fit line through the error bars
+% Zero-offset calibration using the f = 0 Hz baseline
+pitot_voltage_offset = pitot_mean_voltage(1);
+pitot_slope = diff(manometer_pressure_pa([1,end])) / ...
+    diff(pitot_mean_voltage([1,end]));
 
-pitot_steep_voltage = [pitot_mean_voltage(1) + pitot_voltage_uncertainty(1), pitot_mean_voltage(end) - pitot_voltage_uncertainty(end)];
-pitot_steep_pressure = [manometer_pressure_pa(1) - manometer_pressure_error_pa(1), manometer_pressure_pa(end) + manometer_pressure_error_pa(end)];
-pitot_steep_fit = polyfit(pitot_steep_voltage, pitot_steep_pressure, 1); % fitting the steepest plausible line through the error bars
+pitot_linear_fit = [pitot_slope, -pitot_slope * pitot_voltage_offset];
 
-pitot_shallow_voltage = [pitot_mean_voltage(1) - pitot_voltage_uncertainty(1), pitot_mean_voltage(end) + pitot_voltage_uncertainty(end)];
-pitot_shallow_pressure = [manometer_pressure_pa(1) + manometer_pressure_error_pa(1), manometer_pressure_pa(end) - manometer_pressure_error_pa(end)];
-pitot_shallow_fit = polyfit(pitot_shallow_voltage, pitot_shallow_pressure, 1); % fitting the shallowest plausible line through the error bars
-pitot_intercept_uncertainty = max(abs(pitot_linear_fit(2) - pitot_steep_fit(2)), ...
-    abs(pitot_linear_fit(2) - pitot_shallow_fit(2))); % largest plausible deviation from the best-fit intercept
-pitot_slope_uncertainty = max(abs(pitot_linear_fit(1) - pitot_steep_fit(1)), ...
-    abs(pitot_linear_fit(1) - pitot_shallow_fit(1)));
+% Steepest and shallowest plausible calibration slopes
+pitot_steep_fit = [ ...
+    ((manometer_pressure_pa(end) + manometer_pressure_error_pa(end)) - ...
+    (manometer_pressure_pa(1) - manometer_pressure_error_pa(1))) / ...
+    ((pitot_mean_voltage(end) - pitot_voltage_uncertainty(end)) - ...
+    (pitot_mean_voltage(1) + pitot_voltage_uncertainty(1))), 0];
 
-% Convert the mean P2 voltages to dynamic pressure using the calibration line.
+pitot_shallow_fit = [ ...
+    ((manometer_pressure_pa(end) - manometer_pressure_error_pa(end)) - ...
+    (manometer_pressure_pa(1) + manometer_pressure_error_pa(1))) / ...
+    ((pitot_mean_voltage(end) + pitot_voltage_uncertainty(end)) - ...
+    (pitot_mean_voltage(1) - pitot_voltage_uncertainty(1))), 0];
+
+% Adjust plausible fits to pass through the 0 Hz baseline
+pitot_steep_fit(2) = -pitot_steep_fit(1) * pitot_voltage_offset;
+pitot_shallow_fit(2) = -pitot_shallow_fit(1) * pitot_voltage_offset;
+
+% Calculate slope and intercept uncertainty
+pitot_slope_uncertainty = max(abs(pitot_slope - ...
+    [pitot_steep_fit(1), pitot_shallow_fit(1)]));
+pitot_intercept_uncertainty = 0;
+
+% Calculate calibration and dynamic pressure
+pitot_fit_voltage = linspace(pitot_voltage_offset, max(pitot_mean_voltage), 100);
+pitot_fit_pressure_pa = polyval(pitot_linear_fit, pitot_fit_voltage);
 pitot_dynamic_pressure_pa = polyval(pitot_linear_fit, pitot_mean_voltage);
 pitot_dynamic_pressure_vector_pa = pitot_dynamic_pressure_pa(:).';
 
-% Include uncertainty in both the voltage reading and the plausible fit lines.
-pitot_dynamic_pressure_uncertainty_pa = zeros(size(pitot_mean_voltage));
-for pitot_index = 1:numel(pitot_mean_voltage)
-    nominal_pressure = pitot_dynamic_pressure_pa(pitot_index);
+% Propagate voltage and calibration uncertainty
+pitot_dynamic_pressure_uncertainty_pa = max(abs([ ...
+    polyval(pitot_steep_fit, pitot_mean_voltage - pitot_voltage_uncertainty); ...
+    polyval(pitot_steep_fit, pitot_mean_voltage + pitot_voltage_uncertainty); ...
+    polyval(pitot_shallow_fit, pitot_mean_voltage - pitot_voltage_uncertainty); ...
+    polyval(pitot_shallow_fit, pitot_mean_voltage + pitot_voltage_uncertainty)] ...
+    - pitot_dynamic_pressure_pa), [], 1);
 
-    plausible_pressures = [
-        polyval(pitot_steep_fit, pitot_mean_voltage(pitot_index) - pitot_voltage_uncertainty(pitot_index)), ...
-        polyval(pitot_steep_fit, pitot_mean_voltage(pitot_index) + pitot_voltage_uncertainty(pitot_index)), ...
-        polyval(pitot_shallow_fit, pitot_mean_voltage(pitot_index) - pitot_voltage_uncertainty(pitot_index)), ...
-        polyval(pitot_shallow_fit, pitot_mean_voltage(pitot_index) + pitot_voltage_uncertainty(pitot_index))
-        ];
-    pitot_dynamic_pressure_uncertainty_pa(pitot_index) = ...
-        max(abs(plausible_pressures - nominal_pressure));
-end
 pitot_dynamic_pressure_uncertainty_vector_pa = ...
     pitot_dynamic_pressure_uncertainty_pa(:).';
 
+% Plot calibration
 figure;
 errorbar(pitot_mean_voltage, manometer_pressure_pa, manometer_pressure_error_pa, 'o', ...
     'DisplayName', 'P2 recordings + 0 Hz baseline');
@@ -107,11 +118,9 @@ plot(pitot_fit_voltage, polyval(pitot_steep_fit, pitot_fit_voltage), '--', ...
     'DisplayName', 'Steepest plausible fit');
 plot(pitot_fit_voltage, polyval(pitot_shallow_fit, pitot_fit_voltage), ':', ...
     'DisplayName', 'Shallowest plausible fit');
-xline(0, 'k-', 'V = 0', 'HandleVisibility', 'off');
-yline(pitot_linear_fit(2), 'b-', 'Best-fit y-intercept', 'HandleVisibility', 'off');
-yline(pitot_steep_fit(2), 'r--', 'Steep-fit y-intercept', 'HandleVisibility', 'off');
-yline(pitot_shallow_fit(2), 'm:', 'Shallow-fit y-intercept', 'HandleVisibility', 'off');
-plot(0, pitot_linear_fit(2), 'bo', 'MarkerFaceColor', 'b', ...
+xline(pitot_voltage_offset, 'k-', '0 Hz baseline', 'HandleVisibility', 'off');
+yline(0, 'b-', 'Zero pressure offset', 'HandleVisibility', 'off');
+plot(pitot_voltage_offset, 0, 'bo', 'MarkerFaceColor', 'b', ...
     'HandleVisibility', 'off');
 xlim([0, max(pitot_mean_voltage)]);
 grid on;
@@ -120,14 +129,14 @@ ylabel('Manometer pressure (Pa)');
 title('Pitot P2 voltage vs. manometer pressure');
 legend('Location', 'northwest');
 
-fprintf('Pitot P2 linear fit: P = %.6f * V %+.6f Pa\n', ...
-    pitot_linear_fit(1), pitot_linear_fit(2));
-fprintf('Pitot P2 y-intercept: %.6f Pa +/- %.6f Pa\n', ...
-    pitot_linear_fit(2), pitot_intercept_uncertainty);
-fprintf('Pitot P2 plausible y-intercept range: %.6f to %.6f Pa\n', ...
-    min(pitot_steep_fit(2), pitot_shallow_fit(2)), ...
-    max(pitot_steep_fit(2), pitot_shallow_fit(2)));
+% Display calibration results
+fprintf('Pitot P2 linear fit: P = %.6f * (V - %.6f)\n', ...
+    pitot_slope, pitot_voltage_offset);
+fprintf('Pitot P2 voltage offset: %.6f V\n', pitot_voltage_offset);
+fprintf('Pitot P2 pressure at baseline: %.6f Pa\n', ...
+    polyval(pitot_linear_fit, pitot_voltage_offset));
 fprintf('Pitot P2 slope uncertainty: +/- %.6f Pa/V\n', pitot_slope_uncertainty);
+
 for pitot_index = 1:numel(pitot_frequencies)
     fprintf('Pitot P2 dynamic pressure at %g Hz: %.6f +/- %.6f Pa\n', ...
         pitot_frequencies(pitot_index), pitot_dynamic_pressure_vector_pa(pitot_index), ...
