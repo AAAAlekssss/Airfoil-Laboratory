@@ -340,12 +340,6 @@ for recording_index = 1:num_recordings
 
     q_inf = pitot_dynamic_pressure_vector_pa(pitot_index);
 
-    % Exclude zero-speed reference
-    if q_inf == 0
-        Cp{recording_index} = NaN(1,num_taps);
-        continue;
-    end
-
     % Calculate Cp using only the first 19 pressure taps
     Cp{recording_index} = ...
         static_pressure_mean{recording_index}(1:num_taps) ./ q_inf;
