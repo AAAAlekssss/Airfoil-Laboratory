@@ -41,7 +41,7 @@ function [cL, cD, cM] = Calc_cL_cD_cM(PressureTop, PressureBot, q, c, alpha, Tap
         x1 = TapLocationsTopXDim(i);
         y1 = TapLocationsTopYDim(i);
         x2 = TapLocationsTopXDim(i+1);
-        y2 = TapLocationsTopYDimm(i+1);
+        y2 = TapLocationsTopYDim(i+1);
 
         Theta = atan((y1 - y2)/(x2 - x1));
         s = norm([x2-x1,y2-y1]);
