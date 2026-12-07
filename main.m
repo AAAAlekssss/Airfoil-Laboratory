@@ -378,7 +378,7 @@ ClarkYCoordsBot = ClarkYCoordsBot(lower_order);
 %% Format data for Calc_cL_cD_cM
 
 TapLocationsTopX = tap_locations(1:12,1);
-TapLocationsBotX = tap_locations(13:19,1).';
+TapLocationsBotX = flip(tap_locations(13:19,1)).';
 % Add leading and trailing edge locations to lower taps
 TapLocationsBotX = [0, TapLocationsBotX, 1];
 % Store formatted data for every recording
@@ -470,7 +470,7 @@ for i = 1:num_recordings
     if all(isnan(Cp{i}))
         continue;
     end
-
+    
     % Extract angle of attack from filename
     aoa_token = regexp(recordings(i).filename, ...
         'aoa=(-?\d+(?:\.\d+)?)', 'tokens', 'once');
