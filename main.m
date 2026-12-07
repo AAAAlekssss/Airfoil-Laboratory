@@ -8,6 +8,7 @@ atmo_p=99550; %Pa - found from the date
 water_density = 999.103; %kg/m^3 - from the temperature of 15 C
 air_density = 1.202935; %kg/m^3
 
+
 %% nondimesnionalizing
 tap_locations = zeros(19,2);
 tap_locations(:,1) = [0,3,6,10,15,20,30,40,55,70,85,100,90,60,40,30,20,10,5];
@@ -134,6 +135,7 @@ for pitot_index = 1:numel(pitot_frequencies)
         pitot_frequencies(pitot_index), pitot_dynamic_pressure_vector_pa(pitot_index), ...
         pitot_dynamic_pressure_uncertainty_vector_pa(pitot_index));
 end
+
 
 %% autocorrelation function and effective sample size calculation
 
@@ -372,7 +374,7 @@ for recording_index = 1:num_recordings
 
     % Calculate Cp using only the first 19 pressure taps
     Cp{recording_index} = ...
-        static_pressure_mean{recording_index}(1:num_taps) ./ q_inf;
+        static_pressure_mean{recording_index}(1:num_taps) ./ q_inf
 
 end
 
@@ -529,4 +531,47 @@ for i = 1:num_recordings
     CalcData(i).cD = cD;
     CalcData(i).cM = cM;
 
+end
+%% Calculate Reynolds Number
+
+% Dynamic viscosity of air
+air_dynamic_viscosity = 1.81e-5; % Pa*s (approximately 20 C)
+
+% Convert chord to metres
+chord_m = chord / 1000;
+
+% Calculate freestream velocity for each fan frequency
+pitot_velocity = sqrt( ...
+    2 .* pitot_dynamic_pressure_vector_pa ./ air_density);
+
+% Calculate Reynolds number for each fan frequency
+Reynolds_number = ...
+    (air_density .* pitot_velocity .* chord_m) ...
+    ./ air_dynamic_viscosity;
+
+% Store results for each recording
+for recording_index = 1:num_recordings
+
+    frequency_token = regexp( ...
+        recordings(recording_index).filename, ...
+        'f=(\d+)Hz', 'tokens', 'once');
+
+    fan_frequency = str2double(frequency_token{1});
+
+    pitot_index = find(pitot_frequencies == fan_frequency, 1);
+
+    recordings(recording_index).V_inf = pitot_velocity(pitot_index);
+
+    recordings(recording_index).Re_c = Reynolds_number(pitot_index);
+
+end
+
+% Display Reynolds numbers
+fprintf('\nReynolds Numbers:\n');
+
+for i = 1:length(pitot_frequencies)
+    fprintf('Fan frequency %g Hz: V = %.3f m/s, Re_c = %.0f\n', ...
+        pitot_frequencies(i), ...
+        pitot_velocity(i), ...
+        Reynolds_number(i));
 end
