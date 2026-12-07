@@ -239,7 +239,23 @@ for recording_index = 1:num_recordings
             mean_std_error(recordings(recording_index).v{:,channel_index});
     end
 end
-recording_effective_sample_size
+
+low_effective_sample_size_found = false;
+for recording_index = 1:num_recordings
+    low_sample_channels = find( ...
+        recording_effective_sample_size{recording_index} < 30);
+
+    for channel_index = low_sample_channels
+        fprintf('WARNING: Effective sample size below 30: %s, channel %d, N_eff = %.2f\n', ...
+            recordings(recording_index).filename, channel_index, ...
+            recording_effective_sample_size{recording_index}(channel_index));
+        low_effective_sample_size_found = true;
+    end
+end
+
+if ~low_effective_sample_size_found
+    fprintf('All channel effective sample sizes are at least 30.\n');
+end
 %% Normalize all recordings against first recording
 
 % First recording is the zero reference
@@ -344,25 +360,176 @@ for recording_index = 1:num_recordings
     % Calculate Cp using only the first 19 pressure taps
     Cp{recording_index} = ...
         static_pressure_mean{recording_index}(1:num_taps) ./ q_inf;
-     % Identify infinite Cp values and check pressure offsets
+    % Identify infinite Cp values and check pressure offsets
     infinite_taps = find(isinf(Cp{recording_index}));
 
-   for tap_index = infinite_taps
+    for tap_index = infinite_taps
 
         pressure_offset = ...
             static_pressure_mean{recording_index}(tap_index);
 
-         if abs(pressure_offset) > 1
-        fprintf(['WARNING: Infinite Cp and pressure offset exceeds 1 mV: ', ...
-            '%s, Tap %d, Offset = %.4f Pa\n'], ...
-            recordings(recording_index).filename, ...
-            tap_index, pressure_offset);
-         end
+        if abs(pressure_offset) > 1
+            fprintf(['WARNING: Infinite Cp and pressure offset exceeds 1 mV: ', ...
+                '%s, Tap %d, Offset = %.4f Pa\n'], ...
+                recordings(recording_index).filename, ...
+                tap_index, pressure_offset);
+        end
     end
 
 
 end
 fprintf('\nPressure coefficient calculations complete.\n');
+
+%% Wake rake velocity profiles and total drag coefficients
+
+rake_velocities = cell(num_recordings,1);
+rake_total_drag = nan(num_recordings,1);
+rake_total_drag_coefficient = nan(num_recordings,1);
+rake_available = false(num_recordings,1);
+rake_start_channel = num_taps + 1;
+rake_end_channel = rake_start_channel + numel(pressure_rake) - 1;
+
+for recording_index = 1:num_recordings
+
+    num_channels = width(recordings(recording_index).v);
+
+    if num_channels < rake_end_channel
+        continue;
+    end
+
+    rake_pressure_mean = zeros(1,numel(pressure_rake));
+    rake_pressure_uncertainty = zeros(1,numel(pressure_rake));
+
+    for rake_index = 1:numel(pressure_rake)
+        channel_index = rake_start_channel + rake_index - 1;
+        voltage_samples = recordings(recording_index).v{:,channel_index};
+        voltage_samples = voltage_samples - reference_voltage(channel_index);
+
+        [mean_voltage, voltage_uncertainty, ~] = ...
+            mean_std_error(voltage_samples);
+
+        rake_pressure_mean(rake_index) = pressure_gain * mean_voltage;
+        rake_pressure_uncertainty(rake_index) = ...
+            abs(pressure_gain) * voltage_uncertainty;
+    end
+
+    rake_available(recording_index) = true;
+
+    frequency_token = regexp( ...
+        recordings(recording_index).filename, ...
+        'f=(\d+)Hz', 'tokens', 'once');
+    fan_frequency = str2double(frequency_token{1});
+
+    pitot_index = find(pitot_frequencies == fan_frequency, 1);
+    q_inf = pitot_dynamic_pressure_vector_pa(pitot_index);
+    U_inf = sqrt(2 * q_inf / air_density);
+
+    [rake_total_drag(recording_index), ...
+        rake_total_drag_coefficient(recording_index), ...
+        rake_u] = CalcTotalDrag( ...
+        rake_pressure_mean, pressure_rake, air_density, U_inf, q_inf, ...
+        0, chord/1000);
+
+    rake_velocities{recording_index} = rake_u;
+end
+
+if any(rake_available)
+    fprintf('\nVelocity rake data found in %d recording(s).\n', ...
+        sum(rake_available));
+
+    profile_angles = [12,13,14,15,20];
+
+    profile_colors = [
+        0.902 0.624 0.000;  % Okabe-Ito orange
+        0.000 0.620 0.451;  % Okabe-Ito green
+        0.000 0.447 0.698;  % Okabe-Ito blue
+        0.800 0.475 0.655;  % Okabe-Ito reddish purple
+        0.835 0.369 0.000;  % Okabe-Ito vermillion
+        ];
+
+    figure;
+    hold on;
+    for recording_index = 1:numel(rake_velocities)
+        if ~rake_available(recording_index) || isempty(rake_velocities{recording_index})
+            continue;
+        end
+
+        aoa_token = regexp(recordings(recording_index).filename, ...
+            'aoa=(-?\d+(?:\.\d+)?)', 'tokens', 'once');
+        frequency_token = regexp(recordings(recording_index).filename, ...
+            'f=(\d+)Hz', 'tokens', 'once');
+
+        if isempty(aoa_token) || isempty(frequency_token)
+            continue;
+        end
+
+        alpha = str2double(aoa_token{1});
+        fan_frequency = str2double(frequency_token{1});
+        profile_index = find(profile_angles == alpha,1);
+
+        if fan_frequency ~= 20 || isempty(profile_index)
+            continue;
+        end
+
+        if alpha == 12
+            line_style = '-.';
+        elseif alpha == 14
+            line_style = '--';
+        elseif alpha == 15
+            line_style = ':';
+        else
+            line_style = '-';
+        end
+
+        plot(rake_velocities{recording_index}, pressure_rake, line_style, ...
+            'Color',profile_colors(profile_index,:), 'LineWidth',1.5, ...
+            'DisplayName',sprintf('%g deg',alpha));
+    end
+    hold off;
+    grid on;
+    xlabel('Velocity (m/s)');
+    ylabel('Rake height y (m)');
+    title('Velocity Rake Profiles at 20 Hz');
+    legend('Location','best');
+
+    rake_alpha_values = [];
+    rake_cd_values = [];
+
+    for recording_index = 1:num_recordings
+        if ~rake_available(recording_index)
+            continue;
+        end
+
+        aoa_token = regexp(recordings(recording_index).filename, ...
+            'aoa=(-?\d+(?:\.\d+)?)', 'tokens', 'once');
+        fan_frequency_token = regexp(recordings(recording_index).filename, ...
+            'f=(\d+)Hz', 'tokens', 'once');
+
+        if isempty(aoa_token) || isempty(fan_frequency_token)
+            continue;
+        end
+
+        fan_frequency = str2double(fan_frequency_token{1});
+        if fan_frequency == 20
+            rake_alpha_values(end+1) = str2double(aoa_token{1});
+            rake_cd_values(end+1) = rake_total_drag_coefficient(recording_index);
+        end
+    end
+
+    [rake_alpha_values, sort_idx] = sort(rake_alpha_values);
+    rake_cd_values = rake_cd_values(sort_idx);
+
+    figure;
+    plot(rake_alpha_values, rake_cd_values, 'o-', 'LineWidth',1.5);
+    grid on;
+    xlabel('Angle of Attack, \alpha (deg)');
+    ylabel('Total Drag Coefficient, C_D');
+    title('Total Drag Coefficient from Velocity Rake vs. Angle of Attack');
+else
+    warning(['No velocity rake channels were found. The recordings need at least %d ', ...
+        'channels (19 static taps followed by %d rake taps).'], ...
+        rake_end_channel, numel(pressure_rake));
+end
 
 %% Import and nondimensionalize Clark-Y coordinates
 
@@ -456,15 +623,15 @@ for plot_recording = 1:num_recordings
 
     plot(tap_locations(13:19,1), ...
         Cp{plot_recording}(13:19), ...
-    'ro-', 'LineWidth', 1.5, 'MarkerFaceColor', 'r');
-   
+        'ro-', 'LineWidth', 1.5, 'MarkerFaceColor', 'r');
+
     % Connect upper and lower surfaces at ends
-plot([TapLocationsTopX(1), tap_locations(19,1)], ...
-     [Cp{plot_recording}(1), Cp{plot_recording}(19)], ...
-     'r:', 'LineWidth', 1.5);
-plot([TapLocationsTopX(end), tap_locations(13,1)], ...
-     [Cp{plot_recording}(12), Cp{plot_recording}(13)], ...
-     'r:', 'LineWidth', 1.5);
+    plot([TapLocationsTopX(1), tap_locations(19,1)], ...
+        [Cp{plot_recording}(1), Cp{plot_recording}(19)], ...
+        'r:', 'LineWidth', 1.5);
+    plot([TapLocationsTopX(end), tap_locations(13,1)], ...
+        [Cp{plot_recording}(12), Cp{plot_recording}(13)], ...
+        'r:', 'LineWidth', 1.5);
 
     set(gca, 'YDir', 'reverse');
 
@@ -488,7 +655,7 @@ for i = 1:num_recordings
     if all(isnan(Cp{i}))
         continue;
     end
-    
+
     % Extract angle of attack from filename
     aoa_token = regexp(recordings(i).filename, ...
         'aoa=(-?\d+(?:\.\d+)?)', 'tokens', 'once');
@@ -626,10 +793,10 @@ fprintf('Fan Hz\tVelocity (m/s)\tReynolds Number\tMach Number\n');
 
 for i = 1:length(pitot_frequencies)
 
-    fprintf('%g\t%.3f\t\t%.0f\t\t%.4f\n', ...
-        pitot_frequencies(i), ...
-        pitot_velocity(i), ...
-        Reynolds_number(i), ...
-        Mach_number(i));
+fprintf('%g\t%.3f\t\t%.0f\t\t%.4f\n', ...
+    pitot_frequencies(i), ...
+    pitot_velocity(i), ...
+    Reynolds_number(i), ...
+    Mach_number(i));
 
 end
