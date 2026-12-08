@@ -1089,3 +1089,66 @@ for i = 1:num_recordings
     fprintf('cM uncertainty: %.6f\n', CalcData(i).cM_uncertainty);
 end
 fprintf('Lift, drag, and moment uncertainty propagation complete.\n');
+%% 4. Reynolds number and Mach number uncertainty
+
+% Preallocate uncertainty storage
+pitot_velocity_uncertainty = nan(size(pitot_dynamic_pressure_vector_pa));
+Reynolds_number_uncertainty = nan(size(pitot_dynamic_pressure_vector_pa));
+Mach_number_uncertainty = nan(size(pitot_dynamic_pressure_vector_pa));
+
+% Process each Pitot measurement
+for i = 1:length(pitot_frequencies)
+
+    q = pitot_dynamic_pressure_vector_pa(i);
+    q_uncertainty = pitot_dynamic_pressure_uncertainty_vector_pa(i);
+
+    % Skip zero or invalid dynamic pressure
+    if q <= 0 || ~isfinite(q) || ~isfinite(q_uncertainty)
+        continue;
+    end
+
+    % Propagate dynamic-pressure uncertainty
+    pitot_velocity_uncertainty(i) = ...
+        pitot_velocity(i) * q_uncertainty / (2*q);
+
+    Reynolds_number_uncertainty(i) = ...
+        Reynolds_number(i) * q_uncertainty / (2*q);
+
+    Mach_number_uncertainty(i) = ...
+        Mach_number(i) * q_uncertainty / (2*q);
+
+end
+
+% Store uncertainties for each recording
+for recording_index = 1:num_recordings
+
+    frequency_token = regexp( ...
+        recordings(recording_index).filename, ...
+        'f=(\d+)Hz', 'tokens', 'once');
+
+    fan_frequency = str2double(frequency_token{1});
+    pitot_index = find(pitot_frequencies == fan_frequency, 1);
+
+    recordings(recording_index).V_inf_uncertainty = ...
+        pitot_velocity_uncertainty(pitot_index);
+
+    recordings(recording_index).Re_c_uncertainty = ...
+        Reynolds_number_uncertainty(pitot_index);
+
+    recordings(recording_index).Mach_uncertainty = ...
+        Mach_number_uncertainty(pitot_index);
+
+end
+fprintf('\nFreestream Flow Property Uncertainties:\n');
+fprintf('Fan Hz\tVelocity Uncertainty\tRe Uncertainty\tMach Uncertainty\n');
+
+for i = 1:length(pitot_frequencies)
+
+    fprintf('%g\t%.4f m/s\t\t%.0f\t\t%.5f\n', ...
+        pitot_frequencies(i), ...
+        pitot_velocity_uncertainty(i), ...
+        Reynolds_number_uncertainty(i), ...
+        Mach_number_uncertainty(i));
+
+end
+fprintf('Reynolds number and Mach number uncertainty propagation complete.\n');
