@@ -623,8 +623,62 @@ for recording_index = 1:num_recordings
     CalcData(recording_index).q = q;
     CalcData(recording_index).c = chord/1000;
 end
-%% Plot Cp distributions for all angles of attack
+%% Uncertainty Propagation
+%% 1. Static pressure uncertainty
 
+% Sensor noise uncertainty in the reference measurement
+reference_uncertainty = pitot_voltage_uncertainty(1);
+
+% Process each recording
+for recording_index = 1:num_recordings
+
+    if recording_index == normalization_reference
+        static_pressure_uncertainty{recording_index} = ...
+            abs(pressure_gain) * reference_uncertainty;
+    else
+        current_uncertainty = ...
+            recording_voltage_uncertainty{recording_index}(1:num_taps);
+        static_pressure_uncertainty{recording_index} = ...
+            abs(pressure_gain) * sqrt( ...
+            current_uncertainty.^2 + reference_uncertainty.^2);
+    end
+end
+static_pressure_uncertainty
+fprintf('Static pressure uncertainty propagation complete.\n');
+
+%% 2. Pressure coefficient uncertainty
+
+Cp_uncertainty = cell(num_recordings,1);
+
+for recording_index = 1:num_recordings
+    frequency_token = regexp( ...
+        recordings(recording_index).filename, ...
+        'f=(\d+)Hz', 'tokens', 'once');
+    fan_frequency = str2double(frequency_token{1});
+    pitot_index = find(pitot_frequencies == fan_frequency, 1);
+
+    q_inf = pitot_dynamic_pressure_vector_pa(pitot_index);
+    q_uncertainty = ...
+        pitot_dynamic_pressure_uncertainty_vector_pa(pitot_index);
+
+    if q_inf <= 0 || ~isfinite(q_inf) || ~isfinite(q_uncertainty)
+        Cp_uncertainty{recording_index} = nan(1,num_taps);
+        fprintf('WARNING: Cp uncertainty undefined for %s (q = %.4f Pa).\n', ...
+            recordings(recording_index).filename, q_inf);
+        continue;
+    end
+
+    pressure = static_pressure_mean{recording_index}(1:num_taps);
+    pressure_uncertainty = ...
+        static_pressure_uncertainty{recording_index}(1:num_taps);
+    Cp_uncertainty{recording_index} = sqrt( ...
+        (pressure_uncertainty ./ q_inf).^2 + ...
+        (pressure .* q_uncertainty ./ q_inf^2).^2);
+end
+Cp_uncertainty
+fprintf('Pressure coefficient uncertainty propagation complete.\n');
+
+%% Plot Cp distributions for all angles of attack
 for plot_recording = 1:num_recordings
 
     % Skip zero-flow reference recording
@@ -636,13 +690,15 @@ for plot_recording = 1:num_recordings
     colororder(okabe_ito_colors);
     hold on;
 
-    plot(CalcData(plot_recording).TapLocationsTopX, ...
+    errorbar(CalcData(plot_recording).TapLocationsTopX, ...
         Cp{plot_recording}(1:12), ...
+        Cp_uncertainty{plot_recording}(1:12), ...
         'o-', 'Color', okabe_ito_colors(6,:), ...
         'LineWidth', 1.5, 'MarkerFaceColor', okabe_ito_colors(6,:));
 
-    plot(tap_locations(13:19,1), ...
+    errorbar(tap_locations(13:19,1), ...
         Cp{plot_recording}(13:19), ...
+        Cp_uncertainty{plot_recording}(13:19), ...
         'o-', 'Color', okabe_ito_colors(2,:), ...
         'LineWidth', 1.5, 'MarkerFaceColor', okabe_ito_colors(2,:));
 
@@ -742,6 +798,9 @@ alpha_values = [];
 cL_values = [];
 cD_values = [];
 cM_values = [];
+cL_uncertainties = [];
+cD_uncertainties = [];
+cM_uncertainties = [];
 
 for i = 2:21
 
@@ -759,6 +818,9 @@ for i = 2:21
     cL_values(end+1) = CalcData(i).cL;
     cD_values(end+1) = CalcData(i).cD;
     cM_values(end+1) = CalcData(i).cM;
+    cL_uncertainties(end+1) = CalcData(i).cL_uncertainty;
+    cD_uncertainties(end+1) = CalcData(i).cD_uncertainty;
+    cM_uncertainties(end+1) = CalcData(i).cM_uncertainty;
 
 end
 
@@ -768,6 +830,9 @@ end
 cL_values = cL_values(sort_idx);
 cD_values = cD_values(sort_idx);
 cM_values = cM_values(sort_idx);
+cL_uncertainties = cL_uncertainties(sort_idx);
+cD_uncertainties = cD_uncertainties(sort_idx);
+cM_uncertainties = cM_uncertainties(sort_idx);
 
 xfoil_polar_file = fullfile(data_dir, 'polar_clark_y.txt');
 xfoil_polar_data = readmatrix(xfoil_polar_file, ...
@@ -786,7 +851,8 @@ xfoil_cM = xfoil_polar_data(valid_xfoil_polar_rows,5);
 %% Lift Coefficient
 figure;
 colororder(okabe_ito_colors);
-plot(alpha_values, cL_values, 'o-', 'Color', okabe_ito_colors(6,:), ...
+errorbar(alpha_values, cL_values, cL_uncertainties, 'o-', ...
+    'Color', okabe_ito_colors(6,:), ...
     'MarkerFaceColor', okabe_ito_colors(6,:), 'LineWidth', 1.5, ...
     'DisplayName', 'Experimental');
 hold on;
@@ -802,7 +868,8 @@ legend('Location', 'best');
 %% Drag Coefficient
 figure;
 colororder(okabe_ito_colors);
-plot(alpha_values, cD_values, 'o-', 'Color', okabe_ito_colors(7,:), ...
+errorbar(alpha_values, cD_values, cD_uncertainties, 'o-', ...
+    'Color', okabe_ito_colors(7,:), ...
     'MarkerFaceColor', okabe_ito_colors(7,:), 'LineWidth', 1.5, ...
     'DisplayName', 'Experimental');
 hold on;
@@ -818,7 +885,8 @@ legend('Location', 'best');
 %% Moment Coefficient
 figure;
 colororder(okabe_ito_colors);
-plot(alpha_values, cM_values, 'o-', 'Color', okabe_ito_colors(4,:), ...
+errorbar(alpha_values, cM_values, cM_uncertainties, 'o-', ...
+    'Color', okabe_ito_colors(4,:), ...
     'MarkerFaceColor', okabe_ito_colors(4,:), 'LineWidth', 1.5, ...
     'DisplayName', 'Experimental');
 hold on;
@@ -891,86 +959,6 @@ for i = 1:length(pitot_frequencies)
         Mach_number(i));
 
 end
-%%%
-%% Uncertainty Propagation
-%%%
-%% 1. Static pressure uncertainty
-
-% Sensor noise uncertainty in the reference measurement
-reference_uncertainty = pitot_voltage_uncertainty(1);
-
-% Process each recording
-for recording_index = 1:num_recordings
-
-    if recording_index == normalization_reference
-
-        % Reference recording: uncertainty is due to sensor noise
-        static_pressure_uncertainty{recording_index} = ...
-            abs(pressure_gain) * reference_uncertainty;
-
-    else
-
-        % Current recording uncertainty
-        current_uncertainty = ...
-            recording_voltage_uncertainty{recording_index}(1:num_taps);
-
-        % Propagate current and reference voltage uncertainties
-        static_pressure_uncertainty{recording_index} = ...
-            abs(pressure_gain) * sqrt( ...
-            current_uncertainty.^2 + reference_uncertainty.^2);
-
-    end
-end
-static_pressure_uncertainty
-fprintf('Static pressure uncertainty propagation complete.\n');
-
-%% 2. Pressure coefficient uncertainty
-
-
-% Preallocate Cp uncertainty storage
-Cp_uncertainty = cell(num_recordings,1);
-
-% Process each recording
-for recording_index = 1:num_recordings
-
-    % Extract fan frequency from filename
-    frequency_token = regexp( ...
-        recordings(recording_index).filename, ...
-        'f=(\d+)Hz', 'tokens', 'once');
-
-    fan_frequency = str2double(frequency_token{1});
-
-    % Find corresponding Pitot dynamic pressure
-    pitot_index = find(pitot_frequencies == fan_frequency, 1);
-
-    q_inf = pitot_dynamic_pressure_vector_pa(pitot_index);
-    q_uncertainty = ...
-        pitot_dynamic_pressure_uncertainty_vector_pa(pitot_index);
-
-    % Cp uncertainty is undefined at zero or invalid dynamic pressure
-    if q_inf <= 0 || ~isfinite(q_inf) || ~isfinite(q_uncertainty)
-
-        Cp_uncertainty{recording_index} = nan(1,num_taps);
-
-        fprintf('WARNING: Cp uncertainty undefined for %s (q = %.4f Pa).\n', ...
-            recordings(recording_index).filename, q_inf);
-
-        continue;
-    end
-
-    % Extract pressure and its uncertainty
-    pressure = static_pressure_mean{recording_index}(1:num_taps);
-    pressure_uncertainty = ...
-        static_pressure_uncertainty{recording_index}(1:num_taps);
-
-    % Propagate static-pressure and dynamic-pressure uncertainties
-    Cp_uncertainty{recording_index} = sqrt( ...
-        (pressure_uncertainty ./ q_inf).^2 + ...
-        (pressure .* q_uncertainty ./ q_inf^2).^2);
-
-end
-Cp_uncertainty
-fprintf('Pressure coefficient uncertainty propagation complete.\n');
 %% 3. Lift, drag, and moment coefficient uncertainty
 
 % Preallocate pressure sensitivity storage
@@ -1033,8 +1021,8 @@ for i = 1:num_recordings
         % Sensitivity per Pa (exact because pressure dependence is linear)
         coefficient_sensitivity(i,:,tap_index) = ...
             [cL_test - CalcData(i).cL, ...
-             cD_test - CalcData(i).cD, ...
-             cM_test - CalcData(i).cM];
+            cD_test - CalcData(i).cD, ...
+            cM_test - CalcData(i).cM];
 
     end
 
@@ -1071,8 +1059,8 @@ for i = 1:num_recordings
 
     % Propagate dynamic-pressure uncertainty
     coefficient_values = [CalcData(i).cL; ...
-                          CalcData(i).cD; ...
-                          CalcData(i).cM];
+        CalcData(i).cD; ...
+        CalcData(i).cM];
 
     q_variance = (coefficient_values ./ q .* q_uncertainty).^2;
 
