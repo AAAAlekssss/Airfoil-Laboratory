@@ -1,3 +1,8 @@
+set(groot, ...
+    'defaultTextInterpreter', 'latex', ...
+    'defaultAxesTickLabelInterpreter', 'latex', ...
+    'defaultLegendInterpreter', 'latex');
+
 coords = readmatrix("Clark_Y_Coordinates.txt");
 
 x = coords(:,1);
@@ -12,6 +17,6 @@ end
 plot(x,y,'Color',[0.000 0.447 0.698],'LineWidth',1.5)
 axis equal
 grid on
-xlabel("X")
-ylabel("Y")
-title("Shape")
+xlabel("$X$")
+ylabel("$Y$")
+title("$\mathrm{Airfoil\ shape}$")

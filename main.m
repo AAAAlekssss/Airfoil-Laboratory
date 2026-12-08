@@ -1,4 +1,9 @@
 %% AER 303 Airfoil laboratory
+set(groot, ...
+    'defaultTextInterpreter', 'latex', ...
+    'defaultAxesTickLabelInterpreter', 'latex', ...
+    'defaultLegendInterpreter', 'latex');
+
 %Constants
 Test_length = 0.61;%m, this is the test section
 test_dimension = 0.3048; %m, this is the test section width and height
@@ -123,30 +128,32 @@ colororder(okabe_ito_colors);
 errorbar(pitot_mean_voltage, manometer_pressure_pa, manometer_pressure_error_pa, 'o', ...
     'Color', okabe_ito_colors(2,:), ...
     'MarkerFaceColor', okabe_ito_colors(2,:), ...
-    'DisplayName', 'P2 recordings + 0 Hz baseline');
+    'DisplayName', '$\mathrm{P2\ recordings\ +\ 0\ Hz\ baseline}$');
 hold on;
 errorbar(pitot_mean_voltage, manometer_pressure_pa, pitot_voltage_uncertainty, ...
     'horizontal', 'LineStyle', 'none', 'Color', okabe_ito_colors(2,:), ...
     'HandleVisibility', 'off');
 plot(pitot_fit_voltage, pitot_fit_pressure_pa, '-', ...
-    'Color', okabe_ito_colors(6,:), 'DisplayName', 'Linear fit');
+    'Color', okabe_ito_colors(6,:), 'DisplayName', '$\mathrm{Linear\ fit}$');
 plot(pitot_fit_voltage, polyval(pitot_steep_fit, pitot_fit_voltage), '--', ...
-    'Color', okabe_ito_colors(3,:), 'DisplayName', 'Steepest plausible fit');
+    'Color', okabe_ito_colors(3,:), ...
+    'DisplayName', '$\mathrm{Steepest\ plausible\ fit}$');
 plot(pitot_fit_voltage, polyval(pitot_shallow_fit, pitot_fit_voltage), ':', ...
-    'Color', okabe_ito_colors(4,:), 'DisplayName', 'Shallowest plausible fit');
+    'Color', okabe_ito_colors(4,:), ...
+    'DisplayName', '$\mathrm{Shallowest\ plausible\ fit}$');
 xline(pitot_voltage_offset, '-', 'Color', okabe_ito_colors(1,:), ...
-    'Label', '0 Hz baseline', 'HandleVisibility', 'off');
+    'Label', '$\mathrm{0\ Hz\ baseline}$', 'HandleVisibility', 'off');
 yline(0, '-', 'Color', okabe_ito_colors(6,:), ...
-    'Label', 'Zero pressure offset', 'HandleVisibility', 'off');
+    'Label', '$\mathrm{Zero\ pressure\ offset}$', 'HandleVisibility', 'off');
 plot(pitot_voltage_offset, 0, 'o', ...
     'Color', okabe_ito_colors(6,:), ...
     'MarkerFaceColor', okabe_ito_colors(6,:), ...
     'HandleVisibility', 'off');
 xlim([0, max(pitot_mean_voltage)]);
 grid on;
-xlabel('Mean Pitot voltage (V)');
-ylabel('Manometer pressure (Pa)');
-title('Pitot P2 voltage vs. manometer pressure');
+xlabel('$\mathrm{Mean\ Pitot\ voltage\ (V)}$');
+ylabel('$\mathrm{Manometer\ pressure\ (Pa)}$');
+title('$\mathrm{Pitot\ P2\ voltage\ vs.\ manometer\ pressure}$');
 legend('Location', 'northwest');
 
 % Display calibration results
@@ -415,6 +422,9 @@ rake_total_drag_coefficient_uncertainty = nan(num_recordings,1);
 rake_available = false(num_recordings,1);
 rake_start_channel = num_taps + 1;
 rake_end_channel = rake_start_channel + numel(pressure_rake) - 1;
+rake_alpha_values = [];
+rake_cd_values = [];
+rake_recording_indices = [];
 
 for recording_index = 1:num_recordings
 
@@ -636,9 +646,9 @@ if any(rake_available)
 
     hold off;
     grid on;
-    xlabel('Velocity (m/s)');
-    ylabel('Rake height y (m)');
-    title('Velocity Rake Profiles at 20 Hz');
+    xlabel('$\mathrm{Velocity\ (m/s)}$');
+    ylabel('$\mathrm{Rake\ height}\ y\ \mathrm{(m)}$');
+    title('$\mathrm{Velocity\ rake\ profiles\ at\ 20\ Hz}$');
     legend('Location','best');
 
     % Total drag coefficient from rake vs angle of attack
@@ -664,7 +674,7 @@ if any(rake_available)
         end
 
         if str2double(frequency_token{1}) == 20
-
+            rake_recording_indices(end+1) = recording_index;
             rake_alpha_values(end+1) = str2double(aoa_token{1});
             rake_cd_values(end+1) = ...
                 rake_total_drag_coefficient(recording_index);
@@ -678,18 +688,21 @@ if any(rake_available)
     [rake_alpha_values, sort_idx] = sort(rake_alpha_values);
     rake_cd_values = rake_cd_values(sort_idx);
     rake_cd_uncertainties = rake_cd_uncertainties(sort_idx);
+    rake_recording_indices = rake_recording_indices(sort_idx);
 
-    figure;
+    rake_total_drag_figure = figure;
     colororder(okabe_ito_colors);
     errorbar(rake_alpha_values, rake_cd_values, rake_cd_uncertainties, ...
         'o-', 'Color', okabe_ito_colors(6,:), ...
         'MarkerFaceColor', okabe_ito_colors(6,:), ...
-        'LineWidth', 1.5);
+        'LineWidth', 1.5, ...
+        'DisplayName', '$\mathrm{Experimental\ (wake\ rake)}$');
 
     grid on;
-    xlabel('Angle of Attack, \alpha (deg)');
-    ylabel('Total Drag Coefficient, C_D');
-    title('Total Drag Coefficient from Velocity Rake vs. Angle of Attack');
+    xlabel('$\alpha\ (\mathrm{deg})$');
+    ylabel('$C_{D,\mathrm{total}}$');
+    title('$\mathrm{Total\ drag\ coefficient\ vs.\ angle\ of\ attack}$');
+    legend('Location', 'best');
 
 else
 
@@ -889,17 +902,19 @@ for plot_recording = 1:num_recordings
 
     set(gca, 'YDir', 'reverse');
 
-    xlabel('x/c');
-    ylabel('C_p');
+    xlabel('$x/c$');
+    ylabel('$C_p$');
 
-    title(['Pressure Coefficient Distribution: ', ...
-        recordings(plot_recording).filename]);
+    escaped_filename = strrep( ...
+        recordings(plot_recording).filename, '_', '\_');
+    title(['$C_p\ \mathrm{distribution:\ ', escaped_filename, '}$']);
 
     if isfile(xfoil_file)
-        legend('Upper surface', 'Lower surface', 'XFOIL', ...
+        legend('$\mathrm{Upper\ surface}$', '$\mathrm{Lower\ surface}$', ...
+            '$\mathrm{XFOIL}$', ...
             'Location', 'best');
     else
-        legend('Upper surface', 'Lower surface', ...
+        legend('$\mathrm{Upper\ surface}$', '$\mathrm{Lower\ surface}$', ...
             'Location', 'best');
     end
 
@@ -916,9 +931,9 @@ combined_plot_groups = {
     {'aoa=8_f=15Hz.mat'}, {'aoa=8_f=20Hz.mat'}}
     };
 combined_plot_titles = {
-    'Cp Comparison: AoA 0 and 12 at 20 Hz';
-    'Cp Comparison: AoA 14 and 16 at 20 Hz';
-    'Cp Comparison: AoA 8 at 10, 15, and 20 Hz'
+    '$C_p\ \mathrm{comparison:\ AoA\ 0\ and\ 12\ at\ 20\ Hz}$';
+    '$C_p\ \mathrm{comparison:\ AoA\ 14\ and\ 16\ at\ 20\ Hz}$';
+    '$C_p\ \mathrm{comparison:\ AoA\ 8\ at\ 10,\ 15,\ and\ 20\ Hz}$'
     };
 combined_series_labels = {
     {'AoA 0, 20 Hz', 'AoA 12, 20 Hz'};
@@ -960,17 +975,19 @@ for group_index = 1:numel(combined_plot_groups)
             mean_cp(1:12), mean_uncertainty(1:12), 'o-', ...
             'Color', color, 'MarkerFaceColor', color, ...
             'LineWidth', 1.2, 'MarkerSize', 5, ...
-            'DisplayName', [label, ' upper']);
+            'DisplayName', ['$\mathrm{', strrep(label, ' ', '\ '), ...
+                '\ upper}$']);
         errorbar(tap_locations(13:19,1), ...
             mean_cp(13:19), mean_uncertainty(13:19), 's--', ...
             'Color', color, 'MarkerFaceColor', color, ...
             'LineWidth', 1.2, 'MarkerSize', 5, ...
-            'DisplayName', [label, ' lower']);
+            'DisplayName', ['$\mathrm{', strrep(label, ' ', '\ '), ...
+                '\ lower}$']);
     end
 
     set(gca, 'YDir', 'reverse');
-    xlabel('x/c');
-    ylabel('C_p');
+    xlabel('$x/c$');
+    ylabel('$C_p$');
     title(combined_plot_titles{group_index});
     legend('Location', 'best');
     grid on;
@@ -1049,7 +1066,7 @@ xfoil_polar_file = fullfile(data_dir, 'polar_clark_y.txt');
 xfoil_polar_data = readmatrix(xfoil_polar_file, ...
     'FileType', 'text', 'NumHeaderLines', 12);
 valid_xfoil_polar_rows = all( ...
-    isfinite(xfoil_polar_data(:,[1,2,3,5])), 2);
+    isfinite(xfoil_polar_data(:,[1,2,3,4,5])), 2);
 if ~any(valid_xfoil_polar_rows)
     error('XFOIL polar file contains no valid coefficient data: %s', ...
         xfoil_polar_file);
@@ -1057,7 +1074,70 @@ end
 xfoil_alpha = xfoil_polar_data(valid_xfoil_polar_rows,1);
 xfoil_cL = xfoil_polar_data(valid_xfoil_polar_rows,2);
 xfoil_cD = xfoil_polar_data(valid_xfoil_polar_rows,3);
+xfoil_cDp = xfoil_polar_data(valid_xfoil_polar_rows,4);
 xfoil_cM = xfoil_polar_data(valid_xfoil_polar_rows,5);
+
+% XFOIL reports total drag (CD) and pressure drag (CDp) separately.
+xfoil_skin_friction_cd = xfoil_cD - xfoil_cDp;
+
+figure;
+plot(alpha_values, cD_values, 'o-', ...
+    'Color', okabe_ito_colors(7,:), ...
+    'MarkerFaceColor', okabe_ito_colors(7,:), 'LineWidth', 1.5, ...
+    'DisplayName', '$\mathrm{Experimental\ (pressure\ taps)}$');
+hold on;
+plot(xfoil_alpha, xfoil_cDp, '--', ...
+    'Color', okabe_ito_colors(1,:), 'LineWidth', 1.5, ...
+    'DisplayName', '$\mathrm{XFOIL}\ C_{D,p}$');
+hold off;
+grid on;
+xlabel('$\alpha\ (\mathrm{deg})$');
+ylabel('$C_{D,p}$');
+title('$\mathrm{Pressure\ drag\ coefficient\ vs.\ angle\ of\ attack}$');
+legend('Location', 'best');
+
+if ~isempty(rake_recording_indices)
+    rake_pressure_cd_values = [CalcData(rake_recording_indices).cD];
+    valid_rake_pressure_rows = isfinite(rake_pressure_cd_values);
+    rake_skin_friction_cd = ...
+        rake_cd_values(valid_rake_pressure_rows) - ...
+        rake_pressure_cd_values(valid_rake_pressure_rows);
+
+    figure(rake_total_drag_figure);
+    hold on;
+    plot(xfoil_alpha, xfoil_cD, '--', ...
+        'Color', okabe_ito_colors(1,:), 'LineWidth', 1.5, ...
+        'DisplayName', '$\mathrm{XFOIL}$');
+    hold off;
+    legend('Location', 'best');
+
+    figure;
+    colororder(okabe_ito_colors);
+    plot(rake_alpha_values(valid_rake_pressure_rows), ...
+        rake_skin_friction_cd, 'o-', ...
+        'Color', okabe_ito_colors(6,:), ...
+        'MarkerFaceColor', okabe_ito_colors(6,:), 'LineWidth', 1.5, ...
+        'DisplayName', ...
+        '$\mathrm{Experimental\ (wake\ rake\ total - pressure\ taps)}$');
+    hold on;
+    plot(xfoil_alpha, xfoil_skin_friction_cd, '--', ...
+        'Color', okabe_ito_colors(1,:), 'LineWidth', 1.5, ...
+        'DisplayName', '$\mathrm{XFOIL\ (}C_D-C_{D,p}\mathrm{)}$');
+    hold off;
+    grid on;
+    xlabel('$\alpha\ (\mathrm{deg})$');
+    ylabel('$C_{D,f}$');
+    title('$\mathrm{Skin-friction\ drag\ coefficient\ vs.\ angle\ of\ attack}$');
+    legend('Location', 'best');
+end
+
+fprintf('\nXFOIL skin-friction drag estimate:\n');
+fprintf('AoA (deg)\tC_D,total\tC_D,pressure\tC_D,friction\n');
+for xfoil_index = 1:numel(xfoil_alpha)
+    fprintf('%g\t\t%.6f\t%.6f\t\t%.6f\n', ...
+        xfoil_alpha(xfoil_index), xfoil_cD(xfoil_index), ...
+        xfoil_cDp(xfoil_index), xfoil_skin_friction_cd(xfoil_index));
+end
 
 %% Calculate Reynolds Number and Mach Number
 
@@ -1322,15 +1402,15 @@ colororder(okabe_ito_colors);
 errorbar(alpha_values, cL_values, cL_uncertainties, 'o-', ...
     'Color', okabe_ito_colors(6,:), ...
     'MarkerFaceColor', okabe_ito_colors(6,:), 'LineWidth', 1.5, ...
-    'DisplayName', 'Experimental');
+    'DisplayName', '$\mathrm{Experimental}$');
 hold on;
 plot(xfoil_alpha, xfoil_cL, '--', 'Color', okabe_ito_colors(1,:), ...
-    'LineWidth', 1.5, 'DisplayName', 'XFOIL');
+    'LineWidth', 1.5, 'DisplayName', '$\mathrm{XFOIL}$');
 hold off;
 grid on;
-xlabel('Angle of Attack, \alpha (deg)');
-ylabel('Lift Coefficient, C_L');
-title('Lift Coefficient vs. Angle of Attack');
+xlabel('$\alpha\ (\mathrm{deg})$');
+ylabel('$C_L$');
+title('$C_L\ \mathrm{vs.\ angle\ of\ attack}$');
 legend('Location', 'best');
 
 %% Drag Coefficient
@@ -1339,15 +1419,15 @@ colororder(okabe_ito_colors);
 errorbar(alpha_values, cD_values, cD_uncertainties, 'o-', ...
     'Color', okabe_ito_colors(7,:), ...
     'MarkerFaceColor', okabe_ito_colors(7,:), 'LineWidth', 1.5, ...
-    'DisplayName', 'Experimental');
+    'DisplayName', '$\mathrm{Experimental}$');
 hold on;
 plot(xfoil_alpha, xfoil_cD, '--', 'Color', okabe_ito_colors(1,:), ...
-    'LineWidth', 1.5, 'DisplayName', 'XFOIL');
+    'LineWidth', 1.5, 'DisplayName', '$\mathrm{XFOIL}$');
 hold off;
 grid on;
-xlabel('Angle of Attack, \alpha (deg)');
-ylabel('Drag Coefficient, C_D');
-title('Drag Coefficient vs. Angle of Attack');
+xlabel('$\alpha\ (\mathrm{deg})$');
+ylabel('$C_D$');
+title('$C_D\ \mathrm{vs.\ angle\ of\ attack}$');
 legend('Location', 'best');
 
 %% Moment Coefficient
@@ -1356,15 +1436,15 @@ colororder(okabe_ito_colors);
 errorbar(alpha_values, cM_values, cM_uncertainties, 'o-', ...
     'Color', okabe_ito_colors(4,:), ...
     'MarkerFaceColor', okabe_ito_colors(4,:), 'LineWidth', 1.5, ...
-    'DisplayName', 'Experimental');
+    'DisplayName', '$\mathrm{Experimental}$');
 hold on;
 plot(xfoil_alpha, xfoil_cM, '--', 'Color', okabe_ito_colors(1,:), ...
-    'LineWidth', 1.5, 'DisplayName', 'XFOIL');
+    'LineWidth', 1.5, 'DisplayName', '$\mathrm{XFOIL}$');
 hold off;
 grid on;
-xlabel('Angle of Attack, \alpha (deg)');
-ylabel('Moment Coefficient, C_M');
-title('Moment Coefficient vs. Angle of Attack');
+xlabel('$\alpha\ (\mathrm{deg})$');
+ylabel('$C_M$');
+title('$C_M\ \mathrm{vs.\ angle\ of\ attack}$');
 legend('Location', 'best');
 
 %% Compare total drag from rake with pressure drag
@@ -1450,3 +1530,77 @@ xlabel('Angle of Attack, \alpha (deg)');
 ylabel('Drag Coefficient, C_D');
 title('Wake Rake Total Drag vs. Surface Pressure Drag');
 legend('Location', 'best');
+
+%% AoA 8 coefficient comparisons across Reynolds numbers
+aoa8_frequencies = [10, 15, 20];
+aoa8_reynolds_numbers = zeros(size(aoa8_frequencies));
+aoa8_coefficients = nan(numel(aoa8_frequencies), 3);
+aoa8_coefficient_uncertainties = nan(numel(aoa8_frequencies), 3);
+
+for speed_index = 1:numel(aoa8_frequencies)
+    fan_frequency = aoa8_frequencies(speed_index);
+    pitot_index = find(pitot_frequencies == fan_frequency, 1);
+    aoa8_reynolds_numbers(speed_index) = Reynolds_number(pitot_index);
+
+    matching_recordings = [];
+    for recording_index = 1:num_recordings
+        aoa_token = regexp(recordings(recording_index).filename, ...
+            'aoa=(-?\d+(?:\.\d+)?)', 'tokens', 'once');
+        frequency_token = regexp(recordings(recording_index).filename, ...
+            'f=(\d+)Hz', 'tokens', 'once');
+
+        if str2double(aoa_token{1}) == 8 && ...
+                str2double(frequency_token{1}) == fan_frequency && ...
+                isfinite(CalcData(recording_index).cL)
+            matching_recordings(end+1) = recording_index;
+        end
+    end
+
+    if isempty(matching_recordings)
+        error('No valid AoA=8 coefficient recordings found at %g Hz.', ...
+            fan_frequency);
+    end
+
+    coefficient_runs = [ ...
+        [CalcData(matching_recordings).cL].', ...
+        [CalcData(matching_recordings).cD].', ...
+        [CalcData(matching_recordings).cM].'];
+    uncertainty_runs = [ ...
+        [CalcData(matching_recordings).cL_uncertainty].', ...
+        [CalcData(matching_recordings).cD_uncertainty].', ...
+        [CalcData(matching_recordings).cM_uncertainty].'];
+
+    aoa8_coefficients(speed_index,:) = mean(coefficient_runs, 1);
+    aoa8_coefficient_uncertainties(speed_index,:) = ...
+        sqrt(sum(uncertainty_runs.^2, 1)) ./ numel(matching_recordings);
+end
+
+figure;
+errorbar(aoa8_reynolds_numbers, aoa8_coefficients(:,1), ...
+    aoa8_coefficient_uncertainties(:,1), 'o-', ...
+    'Color', okabe_ito_colors(6,:), ...
+    'MarkerFaceColor', okabe_ito_colors(6,:), 'LineWidth', 1.5);
+grid on;
+xlabel('$Re_c$');
+ylabel('$C_L$');
+title('$C_L\ \mathrm{at}\ \alpha=8^\circ$');
+
+figure;
+errorbar(aoa8_reynolds_numbers, aoa8_coefficients(:,2), ...
+    aoa8_coefficient_uncertainties(:,2), 'o-', ...
+    'Color', okabe_ito_colors(7,:), ...
+    'MarkerFaceColor', okabe_ito_colors(7,:), 'LineWidth', 1.5);
+grid on;
+xlabel('$Re_c$');
+ylabel('$C_D$');
+title('$C_D\ \mathrm{at}\ \alpha=8^\circ$');
+
+figure;
+errorbar(aoa8_reynolds_numbers, aoa8_coefficients(:,3), ...
+    aoa8_coefficient_uncertainties(:,3), 'o-', ...
+    'Color', okabe_ito_colors(4,:), ...
+    'MarkerFaceColor', okabe_ito_colors(4,:), 'LineWidth', 1.5);
+grid on;
+xlabel('$Re_c$');
+ylabel('$C_M$');
+title('$C_M\ \mathrm{at}\ \alpha=8^\circ$');
