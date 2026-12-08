@@ -757,6 +757,76 @@ for plot_recording = 1:num_recordings
     hold off;
 
 end
+
+%% Combined Cp comparisons
+combined_plot_groups = {
+    {{'aoa=0_f=20Hz.mat'}, {'aoa=12_f=20Hz.mat'}};
+    {{'aoa=14_f=20Hz.mat'}, {'aoa=16_f=20Hz.mat'}};
+    {{'aoa=8_f=10Hz.mat', 'aoa=8_f=10Hz2.mat', 'aoa=8_f=10Hz3.mat'}, ...
+    {'aoa=8_f=15Hz.mat'}, {'aoa=8_f=20Hz.mat'}}
+    };
+combined_plot_titles = {
+    'Cp Comparison: AoA 0 and 12 at 20 Hz';
+    'Cp Comparison: AoA 14 and 16 at 20 Hz';
+    'Cp Comparison: AoA 8 at 10, 15, and 20 Hz'
+    };
+combined_series_labels = {
+    {'AoA 0, 20 Hz', 'AoA 12, 20 Hz'};
+    {'AoA 14, 20 Hz', 'AoA 16, 20 Hz'};
+    {'AoA 8, 10 Hz (mean of 3 runs)', 'AoA 8, 15 Hz', 'AoA 8, 20 Hz'}
+    };
+combined_colors = okabe_ito_colors([6, 2, 4], :);
+
+for group_index = 1:numel(combined_plot_groups)
+    figure;
+    hold on;
+    colororder(okabe_ito_colors);
+
+    plot_conditions = combined_plot_groups{group_index};
+    plot_labels = combined_series_labels{group_index};
+    for condition_index = 1:numel(plot_conditions)
+        condition_filenames = plot_conditions{condition_index};
+        condition_recordings = zeros(1, numel(condition_filenames));
+
+        for filename_index = 1:numel(condition_filenames)
+            recording_index = find(strcmp({recordings.filename}, ...
+                condition_filenames{filename_index}), 1);
+            if isempty(recording_index)
+                error('Combined Cp plot recording not found: %s', ...
+                    condition_filenames{filename_index});
+            end
+            condition_recordings(filename_index) = recording_index;
+        end
+
+        condition_cp = vertcat(Cp{condition_recordings});
+        condition_uncertainty = vertcat(Cp_uncertainty{condition_recordings});
+        mean_cp = mean(condition_cp, 1);
+        mean_uncertainty = sqrt(sum(condition_uncertainty.^2, 1)) ./ ...
+            numel(condition_recordings);
+        color = combined_colors(condition_index, :);
+        label = plot_labels{condition_index};
+
+        errorbar(CalcData(condition_recordings(1)).TapLocationsTopX, ...
+            mean_cp(1:12), mean_uncertainty(1:12), 'o-', ...
+            'Color', color, 'MarkerFaceColor', color, ...
+            'LineWidth', 1.2, 'MarkerSize', 5, ...
+            'DisplayName', [label, ' upper']);
+        errorbar(tap_locations(13:19,1), ...
+            mean_cp(13:19), mean_uncertainty(13:19), 's--', ...
+            'Color', color, 'MarkerFaceColor', color, ...
+            'LineWidth', 1.2, 'MarkerSize', 5, ...
+            'DisplayName', [label, ' lower']);
+    end
+
+    set(gca, 'YDir', 'reverse');
+    xlabel('x/c');
+    ylabel('C_p');
+    title(combined_plot_titles{group_index});
+    legend('Location', 'best');
+    grid on;
+    hold off;
+end
+
 %% Calculate lift, drag, and moment coefficients
 
 for i = 1:num_recordings
