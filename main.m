@@ -769,35 +769,62 @@ cL_values = cL_values(sort_idx);
 cD_values = cD_values(sort_idx);
 cM_values = cM_values(sort_idx);
 
+xfoil_polar_file = fullfile(data_dir, 'polar_clark_y.txt');
+xfoil_polar_data = readmatrix(xfoil_polar_file, ...
+    'FileType', 'text', 'NumHeaderLines', 12);
+valid_xfoil_polar_rows = all( ...
+    isfinite(xfoil_polar_data(:,[1,2,3])), 2);
+if ~any(valid_xfoil_polar_rows)
+    error('XFOIL polar file contains no valid coefficient data: %s', ...
+        xfoil_polar_file);
+end
+xfoil_alpha = xfoil_polar_data(valid_xfoil_polar_rows,1);
+xfoil_cL = xfoil_polar_data(valid_xfoil_polar_rows,2);
+xfoil_cD = xfoil_polar_data(valid_xfoil_polar_rows,3);
+
 %% Lift Coefficient
 figure;
 colororder(okabe_ito_colors);
 plot(alpha_values, cL_values, 'o-', 'Color', okabe_ito_colors(6,:), ...
-    'MarkerFaceColor', okabe_ito_colors(6,:), 'LineWidth', 1.5);
+    'MarkerFaceColor', okabe_ito_colors(6,:), 'LineWidth', 1.5, ...
+    'DisplayName', 'Experimental');
+hold on;
+plot(xfoil_alpha, xfoil_cL, '--', 'Color', okabe_ito_colors(1,:), ...
+    'LineWidth', 1.5, 'DisplayName', 'XFOIL');
+hold off;
 grid on;
 xlabel('Angle of Attack, \alpha (deg)');
 ylabel('Lift Coefficient, C_L');
 title('Lift Coefficient vs. Angle of Attack');
+legend('Location', 'best');
 
 %% Drag Coefficient
 figure;
 colororder(okabe_ito_colors);
 plot(alpha_values, cD_values, 'o-', 'Color', okabe_ito_colors(7,:), ...
-    'MarkerFaceColor', okabe_ito_colors(7,:), 'LineWidth', 1.5);
+    'MarkerFaceColor', okabe_ito_colors(7,:), 'LineWidth', 1.5, ...
+    'DisplayName', 'Experimental');
+hold on;
+plot(xfoil_alpha, xfoil_cD, '--', 'Color', okabe_ito_colors(1,:), ...
+    'LineWidth', 1.5, 'DisplayName', 'XFOIL');
+hold off;
 grid on;
 xlabel('Angle of Attack, \alpha (deg)');
 ylabel('Drag Coefficient, C_D');
 title('Drag Coefficient vs. Angle of Attack');
+legend('Location', 'best');
 
 %% Moment Coefficient
 figure;
 colororder(okabe_ito_colors);
 plot(alpha_values, cM_values, 'o-', 'Color', okabe_ito_colors(4,:), ...
-    'MarkerFaceColor', okabe_ito_colors(4,:), 'LineWidth', 1.5);
+    'MarkerFaceColor', okabe_ito_colors(4,:), 'LineWidth', 1.5, ...
+    'DisplayName', 'Experimental');
 grid on;
 xlabel('Angle of Attack, \alpha (deg)');
 ylabel('Moment Coefficient, C_M');
 title('Moment Coefficient vs. Angle of Attack');
+legend('Location', 'best');
 
 
 
