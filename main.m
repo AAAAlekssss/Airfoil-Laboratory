@@ -403,8 +403,15 @@ fprintf('\nPressure coefficient calculations complete.\n');
 %% Wake rake velocity profiles and total drag coefficients
 
 rake_velocities = cell(num_recordings,1);
+rake_velocity_error_lower = cell(num_recordings,1);
+rake_velocity_error_upper = cell(num_recordings,1);
+rake_pressure_uncertainties = cell(num_recordings,1);
+
 rake_total_drag = nan(num_recordings,1);
+rake_total_drag_uncertainty = nan(num_recordings,1);
 rake_total_drag_coefficient = nan(num_recordings,1);
+rake_total_drag_coefficient_uncertainty = nan(num_recordings,1);
+
 rake_available = false(num_recordings,1);
 rake_start_channel = num_taps + 1;
 rake_end_channel = rake_start_channel + numel(pressure_rake) - 1;
@@ -420,30 +427,53 @@ for recording_index = 1:num_recordings
     rake_pressure_mean = zeros(1,numel(pressure_rake));
     rake_pressure_uncertainty = zeros(1,numel(pressure_rake));
 
+    % Calculate rake pressures and their uncertainties
     for rake_index = 1:numel(pressure_rake)
+
         channel_index = rake_start_channel + rake_index - 1;
+
         voltage_samples = recordings(recording_index).v{:,channel_index};
         voltage_samples = voltage_samples - reference_voltage(channel_index);
 
-        [mean_voltage, voltage_uncertainty, ~] = ...
-            mean_std_error(voltage_samples);
+        [mean_voltage, ~, ~] = mean_std_error(voltage_samples);
+
+        current_voltage_uncertainty = ...
+            recording_voltage_uncertainty{recording_index}(channel_index);
+
+        reference_voltage_uncertainty = ...
+            recording_voltage_uncertainty{normalization_reference}(channel_index);
+
+        % The reference recording is exactly zero after normalization
+        if recording_index == normalization_reference
+            reference_voltage_uncertainty = 0;
+            current_voltage_uncertainty = 0;
+        end
 
         rake_pressure_mean(rake_index) = pressure_gain * mean_voltage;
-        rake_pressure_uncertainty(rake_index) = ...
-            abs(pressure_gain) * voltage_uncertainty;
+
+        rake_pressure_uncertainty(rake_index) = abs(pressure_gain) * ...
+            sqrt(current_voltage_uncertainty^2 + ...
+            reference_voltage_uncertainty^2);
+
     end
 
     rake_available(recording_index) = true;
+    rake_pressure_uncertainties{recording_index} = rake_pressure_uncertainty;
 
-    frequency_token = regexp( ...
-        recordings(recording_index).filename, ...
+    % Find the corresponding Pitot dynamic pressure
+    frequency_token = regexp(recordings(recording_index).filename, ...
         'f=(\d+)Hz', 'tokens', 'once');
     fan_frequency = str2double(frequency_token{1});
 
     pitot_index = find(pitot_frequencies == fan_frequency, 1);
-    q_inf = pitot_dynamic_pressure_vector_pa(pitot_index);
-    U_inf = sqrt(2 * q_inf / air_density);
 
+    q_inf = pitot_dynamic_pressure_vector_pa(pitot_index);
+    q_uncertainty = pitot_dynamic_pressure_uncertainty_vector_pa(pitot_index);
+
+    U_inf = sqrt(2*q_inf/air_density);
+    U_inf_uncertainty = U_inf*q_uncertainty/(2*q_inf);
+
+    % Calculate nominal velocity and drag
     [rake_total_drag(recording_index), ...
         rake_total_drag_coefficient(recording_index), ...
         rake_u] = CalcTotalDrag( ...
@@ -451,26 +481,118 @@ for recording_index = 1:num_recordings
         0, chord/1000);
 
     rake_velocities{recording_index} = rake_u;
+
+    % Velocity uncertainty, accounting for negative pressure clipping
+    rake_u_lower = sqrt(2*max( ...
+        rake_pressure_mean - rake_pressure_uncertainty, 0)/air_density);
+
+    rake_u_upper = sqrt(2*max( ...
+        rake_pressure_mean + rake_pressure_uncertainty, 0)/air_density);
+
+    rake_velocity_error_lower{recording_index} = ...
+        max(rake_u - rake_u_lower, 0);
+
+    rake_velocity_error_upper{recording_index} = ...
+        max(rake_u_upper - rake_u, 0);
+
+    % Propagate rake pressure uncertainty into drag
+    drag_variance = 0;
+    cd_variance = 0;
+
+    for rake_index = 1:numel(pressure_rake)
+
+        pressure_uncertainty = rake_pressure_uncertainty(rake_index);
+
+        if pressure_uncertainty == 0 || ~isfinite(pressure_uncertainty)
+            continue;
+        end
+
+        pressure_plus = rake_pressure_mean;
+        pressure_minus = rake_pressure_mean;
+
+        pressure_plus(rake_index) = ...
+            pressure_plus(rake_index) + pressure_uncertainty;
+
+        pressure_minus(rake_index) = ...
+            pressure_minus(rake_index) - pressure_uncertainty;
+
+        [D_plus, cD_plus] = CalcTotalDrag( ...
+            pressure_plus, pressure_rake, air_density, U_inf, q_inf, ...
+            0, chord/1000);
+
+        [D_minus, cD_minus] = CalcTotalDrag( ...
+            pressure_minus, pressure_rake, air_density, U_inf, q_inf, ...
+            0, chord/1000);
+
+        drag_contribution = max(abs([ ...
+            D_plus - rake_total_drag(recording_index), ...
+            D_minus - rake_total_drag(recording_index)]));
+
+        cd_contribution = max(abs([ ...
+            cD_plus - rake_total_drag_coefficient(recording_index), ...
+            cD_minus - rake_total_drag_coefficient(recording_index)]));
+
+        drag_variance = drag_variance + drag_contribution^2;
+        cd_variance = cd_variance + cd_contribution^2;
+
+    end
+
+    % Propagate freestream velocity uncertainty from Pitot q uncertainty
+    if U_inf_uncertainty > 0 && isfinite(U_inf_uncertainty)
+
+        U_lower = max(U_inf - U_inf_uncertainty, eps);
+        U_upper = U_inf + U_inf_uncertainty;
+
+        [D_lower, cD_lower] = CalcTotalDrag( ...
+            rake_pressure_mean, pressure_rake, air_density, U_lower, q_inf, ...
+            0, chord/1000);
+
+        [D_upper, cD_upper] = CalcTotalDrag( ...
+            rake_pressure_mean, pressure_rake, air_density, U_upper, q_inf, ...
+            0, chord/1000);
+
+        drag_contribution = max(abs([ ...
+            D_lower - rake_total_drag(recording_index), ...
+            D_upper - rake_total_drag(recording_index)]));
+
+        cd_contribution = max(abs([ ...
+            cD_lower - rake_total_drag_coefficient(recording_index), ...
+            cD_upper - rake_total_drag_coefficient(recording_index)]));
+
+        drag_variance = drag_variance + drag_contribution^2;
+        cd_variance = cd_variance + cd_contribution^2;
+
+    end
+
+    rake_total_drag_uncertainty(recording_index) = sqrt(drag_variance);
+    rake_total_drag_coefficient_uncertainty(recording_index) = sqrt(cd_variance);
+
 end
 
 if any(rake_available)
+
     fprintf('\nVelocity rake data found in %d recording(s).\n', ...
         sum(rake_available));
 
+    % Existing profile colours from the Okabe-Ito palette
     profile_angles = [12,13,14,15,20];
-
     profile_colors = okabe_ito_colors([2,4,6,8,7],:);
+
+    % Velocity profiles with horizontal error bars
 
     figure;
     colororder(okabe_ito_colors);
     hold on;
+
     for recording_index = 1:numel(rake_velocities)
-        if ~rake_available(recording_index) || isempty(rake_velocities{recording_index})
+
+        if ~rake_available(recording_index)
             continue;
         end
 
         aoa_token = regexp(recordings(recording_index).filename, ...
             'aoa=(-?\d+(?:\.\d+)?)', 'tokens', 'once');
+
         frequency_token = regexp(recordings(recording_index).filename, ...
             'f=(\d+)Hz', 'tokens', 'once');
 
@@ -496,10 +618,22 @@ if any(rake_available)
             line_style = '-';
         end
 
+        color = profile_colors(profile_index,:);
+
+        % Horizontal velocity uncertainty bars
+        errorbar(rake_velocities{recording_index}, pressure_rake, ...
+            rake_velocity_error_lower{recording_index}, ...
+            rake_velocity_error_upper{recording_index}, ...
+            'horizontal', 'LineStyle', 'none', ...
+            'Color', color, 'HandleVisibility', 'off');
+
+        % Velocity profile
         plot(rake_velocities{recording_index}, pressure_rake, line_style, ...
-            'Color',profile_colors(profile_index,:), 'LineWidth',1.5, ...
-            'DisplayName',sprintf('%g deg',alpha));
+            'Color', color, 'LineWidth', 1.5, ...
+            'DisplayName', sprintf('%g deg',alpha));
+
     end
+
     hold off;
     grid on;
     xlabel('Velocity (m/s)');
@@ -507,46 +641,62 @@ if any(rake_available)
     title('Velocity Rake Profiles at 20 Hz');
     legend('Location','best');
 
+    % Total drag coefficient from rake vs angle of attack
+
     rake_alpha_values = [];
     rake_cd_values = [];
+    rake_cd_uncertainties = [];
 
     for recording_index = 1:num_recordings
+
         if ~rake_available(recording_index)
             continue;
         end
 
         aoa_token = regexp(recordings(recording_index).filename, ...
             'aoa=(-?\d+(?:\.\d+)?)', 'tokens', 'once');
-        fan_frequency_token = regexp(recordings(recording_index).filename, ...
+
+        frequency_token = regexp(recordings(recording_index).filename, ...
             'f=(\d+)Hz', 'tokens', 'once');
 
-        if isempty(aoa_token) || isempty(fan_frequency_token)
+        if isempty(aoa_token) || isempty(frequency_token)
             continue;
         end
 
-        fan_frequency = str2double(fan_frequency_token{1});
-        if fan_frequency == 20
+        if str2double(frequency_token{1}) == 20
+
             rake_alpha_values(end+1) = str2double(aoa_token{1});
-            rake_cd_values(end+1) = rake_total_drag_coefficient(recording_index);
+            rake_cd_values(end+1) = ...
+                rake_total_drag_coefficient(recording_index);
+
+            rake_cd_uncertainties(end+1) = ...
+                rake_total_drag_coefficient_uncertainty(recording_index);
+
         end
     end
 
     [rake_alpha_values, sort_idx] = sort(rake_alpha_values);
     rake_cd_values = rake_cd_values(sort_idx);
+    rake_cd_uncertainties = rake_cd_uncertainties(sort_idx);
 
     figure;
     colororder(okabe_ito_colors);
-    plot(rake_alpha_values, rake_cd_values, 'o-', ...
-        'Color', okabe_ito_colors(6,:), 'MarkerFaceColor', okabe_ito_colors(6,:), ...
-        'LineWidth',1.5);
+    errorbar(rake_alpha_values, rake_cd_values, rake_cd_uncertainties, ...
+        'o-', 'Color', okabe_ito_colors(6,:), ...
+        'MarkerFaceColor', okabe_ito_colors(6,:), ...
+        'LineWidth', 1.5);
+
     grid on;
     xlabel('Angle of Attack, \alpha (deg)');
     ylabel('Total Drag Coefficient, C_D');
     title('Total Drag Coefficient from Velocity Rake vs. Angle of Attack');
+
 else
+
     warning(['No velocity rake channels were found. The recordings need at least %d ', ...
         'channels (19 static taps followed by %d rake taps).'], ...
         rake_end_channel, numel(pressure_rake));
+
 end
 
 %% Import and nondimensionalize Clark-Y coordinates
@@ -1215,4 +1365,88 @@ grid on;
 xlabel('Angle of Attack, \alpha (deg)');
 ylabel('Moment Coefficient, C_M');
 title('Moment Coefficient vs. Angle of Attack');
+legend('Location', 'best');
+
+%% Compare total drag from rake with pressure drag
+
+comparison_alpha = [];
+comparison_rake_cd = [];
+comparison_rake_cd_uncertainty = [];
+comparison_pressure_cd = [];
+comparison_pressure_cd_uncertainty = [];
+
+for recording_index = 2:21
+
+    % Only compare recordings with valid rake and pressure data
+    if ~rake_available(recording_index) || ...
+            ~isfinite(CalcData(recording_index).cD) || ...
+            ~isfinite(CalcData(recording_index).cD_uncertainty)
+        continue;
+    end
+
+    % Extract recording conditions
+    aoa_token = regexp(recordings(recording_index).filename, ...
+        'aoa=(-?\d+(?:\.\d+)?)', 'tokens', 'once');
+
+    frequency_token = regexp(recordings(recording_index).filename, ...
+        'f=(\d+)Hz', 'tokens', 'once');
+
+    if isempty(aoa_token) || isempty(frequency_token) || ...
+            str2double(frequency_token{1}) ~= 20
+        continue;
+    end
+
+    comparison_alpha(end+1) = str2double(aoa_token{1});
+
+    % Total drag from wake rake
+    comparison_rake_cd(end+1) = ...
+        rake_total_drag_coefficient(recording_index);
+
+    comparison_rake_cd_uncertainty(end+1) = ...
+        rake_total_drag_coefficient_uncertainty(recording_index);
+
+    % Pressure drag from surface pressure integration
+    comparison_pressure_cd(end+1) = ...
+        CalcData(recording_index).cD;
+
+    comparison_pressure_cd_uncertainty(end+1) = ...
+        CalcData(recording_index).cD_uncertainty;
+
+end
+
+% Sort all data by angle of attack
+[comparison_alpha, sort_idx] = sort(comparison_alpha);
+
+comparison_rake_cd = comparison_rake_cd(sort_idx);
+comparison_rake_cd_uncertainty = ...
+    comparison_rake_cd_uncertainty(sort_idx);
+
+comparison_pressure_cd = comparison_pressure_cd(sort_idx);
+comparison_pressure_cd_uncertainty = ...
+    comparison_pressure_cd_uncertainty(sort_idx);
+
+% Plot comparison
+figure;
+colororder(okabe_ito_colors);
+hold on;
+
+errorbar(comparison_alpha, comparison_rake_cd, ...
+    comparison_rake_cd_uncertainty, 'o-', ...
+    'Color', okabe_ito_colors(6,:), ...
+    'MarkerFaceColor', okabe_ito_colors(6,:), ...
+    'LineWidth', 1.5, ...
+    'DisplayName', 'Total drag - wake rake');
+
+errorbar(comparison_alpha, comparison_pressure_cd, ...
+    comparison_pressure_cd_uncertainty, 's-', ...
+    'Color', okabe_ito_colors(7,:), ...
+    'MarkerFaceColor', okabe_ito_colors(7,:), ...
+    'LineWidth', 1.5, ...
+    'DisplayName', 'Pressure drag - surface integration');
+
+hold off;
+grid on;
+xlabel('Angle of Attack, \alpha (deg)');
+ylabel('Drag Coefficient, C_D');
+title('Wake Rake Total Drag vs. Surface Pressure Drag');
 legend('Location', 'best');
