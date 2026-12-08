@@ -891,3 +891,82 @@ for i = 1:length(pitot_frequencies)
         Mach_number(i));
 
 end
+%%%
+%% Uncertainty Propagation
+%%%
+%% 1. Static pressure uncertainty
+
+% Sensor noise uncertainty in the reference measurement
+reference_uncertainty = pitot_voltage_uncertainty(1);
+
+% Process each recording
+for recording_index = 1:num_recordings
+
+    if recording_index == normalization_reference
+
+        % Reference recording: uncertainty is due to sensor noise
+        static_pressure_uncertainty{recording_index} = ...
+            abs(pressure_gain) * reference_uncertainty;
+
+    else
+
+        % Current recording uncertainty
+        current_uncertainty = ...
+            recording_voltage_uncertainty{recording_index}(1:num_taps);
+
+        % Propagate current and reference voltage uncertainties
+        static_pressure_uncertainty{recording_index} = ...
+            abs(pressure_gain) * sqrt( ...
+            current_uncertainty.^2 + reference_uncertainty.^2);
+
+    end
+end
+static_pressure_uncertainty
+fprintf('Static pressure uncertainty propagation complete.\n');
+
+%% 2. Pressure coefficient uncertainty
+
+% Preallocate Cp uncertainty storage
+Cp_uncertainty = cell(num_recordings,1);
+
+% Process each recording
+for recording_index = 1:num_recordings
+
+    % Extract fan frequency
+    frequency_token = regexp( ...
+        recordings(recording_index).filename, ...
+        'f=(\d+)Hz', 'tokens', 'once');
+
+    fan_frequency = str2double(frequency_token{1});
+
+    % Find corresponding Pitot dynamic pressure
+    pitot_index = find(pitot_frequencies == fan_frequency, 1);
+
+    q_inf = pitot_dynamic_pressure_vector_pa(pitot_index);
+    q_uncertainty = ...
+        pitot_dynamic_pressure_uncertainty_vector_pa(pitot_index);
+
+    % Cp uncertainty is undefined when dynamic pressure is zero
+    if q_inf <= 0 || ~isfinite(q_inf)
+
+        Cp_uncertainty{recording_index} = nan(1,num_taps);
+
+        fprintf('WARNING: Cp uncertainty undefined for %s (q = %.4f Pa).\n', ...
+            recordings(recording_index).filename, q_inf);
+
+    else
+
+        % Extract pressure and pressure uncertainty
+        pressure = static_pressure_mean{recording_index}(1:num_taps);
+        pressure_uncertainty = ...
+            static_pressure_uncertainty{recording_index}(1:num_taps);
+
+        % Propagate pressure and dynamic pressure uncertainty
+        Cp_uncertainty{recording_index} = sqrt( ...
+            (pressure_uncertainty ./ q_inf).^2 + ...
+            (pressure .* q_uncertainty ./ q_inf^2).^2);
+
+    end
+end
+Cp_uncertainty
+fprintf('Pressure coefficient uncertainty propagation complete.\n');
