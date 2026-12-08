@@ -798,9 +798,6 @@ alpha_values = [];
 cL_values = [];
 cD_values = [];
 cM_values = [];
-cL_uncertainties = [];
-cD_uncertainties = [];
-cM_uncertainties = [];
 
 for i = 2:21
 
@@ -818,9 +815,6 @@ for i = 2:21
     cL_values(end+1) = CalcData(i).cL;
     cD_values(end+1) = CalcData(i).cD;
     cM_values(end+1) = CalcData(i).cM;
-    cL_uncertainties(end+1) = CalcData(i).cL_uncertainty;
-    cD_uncertainties(end+1) = CalcData(i).cD_uncertainty;
-    cM_uncertainties(end+1) = CalcData(i).cM_uncertainty;
 
 end
 
@@ -830,9 +824,6 @@ end
 cL_values = cL_values(sort_idx);
 cD_values = cD_values(sort_idx);
 cM_values = cM_values(sort_idx);
-cL_uncertainties = cL_uncertainties(sort_idx);
-cD_uncertainties = cD_uncertainties(sort_idx);
-cM_uncertainties = cM_uncertainties(sort_idx);
 
 xfoil_polar_file = fullfile(data_dir, 'polar_clark_y.txt');
 xfoil_polar_data = readmatrix(xfoil_polar_file, ...
@@ -847,59 +838,6 @@ xfoil_alpha = xfoil_polar_data(valid_xfoil_polar_rows,1);
 xfoil_cL = xfoil_polar_data(valid_xfoil_polar_rows,2);
 xfoil_cD = xfoil_polar_data(valid_xfoil_polar_rows,3);
 xfoil_cM = xfoil_polar_data(valid_xfoil_polar_rows,5);
-
-%% Lift Coefficient
-figure;
-colororder(okabe_ito_colors);
-errorbar(alpha_values, cL_values, cL_uncertainties, 'o-', ...
-    'Color', okabe_ito_colors(6,:), ...
-    'MarkerFaceColor', okabe_ito_colors(6,:), 'LineWidth', 1.5, ...
-    'DisplayName', 'Experimental');
-hold on;
-plot(xfoil_alpha, xfoil_cL, '--', 'Color', okabe_ito_colors(1,:), ...
-    'LineWidth', 1.5, 'DisplayName', 'XFOIL');
-hold off;
-grid on;
-xlabel('Angle of Attack, \alpha (deg)');
-ylabel('Lift Coefficient, C_L');
-title('Lift Coefficient vs. Angle of Attack');
-legend('Location', 'best');
-
-%% Drag Coefficient
-figure;
-colororder(okabe_ito_colors);
-errorbar(alpha_values, cD_values, cD_uncertainties, 'o-', ...
-    'Color', okabe_ito_colors(7,:), ...
-    'MarkerFaceColor', okabe_ito_colors(7,:), 'LineWidth', 1.5, ...
-    'DisplayName', 'Experimental');
-hold on;
-plot(xfoil_alpha, xfoil_cD, '--', 'Color', okabe_ito_colors(1,:), ...
-    'LineWidth', 1.5, 'DisplayName', 'XFOIL');
-hold off;
-grid on;
-xlabel('Angle of Attack, \alpha (deg)');
-ylabel('Drag Coefficient, C_D');
-title('Drag Coefficient vs. Angle of Attack');
-legend('Location', 'best');
-
-%% Moment Coefficient
-figure;
-colororder(okabe_ito_colors);
-errorbar(alpha_values, cM_values, cM_uncertainties, 'o-', ...
-    'Color', okabe_ito_colors(4,:), ...
-    'MarkerFaceColor', okabe_ito_colors(4,:), 'LineWidth', 1.5, ...
-    'DisplayName', 'Experimental');
-hold on;
-plot(xfoil_alpha, xfoil_cM, '--', 'Color', okabe_ito_colors(1,:), ...
-    'LineWidth', 1.5, 'DisplayName', 'XFOIL');
-hold off;
-grid on;
-xlabel('Angle of Attack, \alpha (deg)');
-ylabel('Moment Coefficient, C_M');
-title('Moment Coefficient vs. Angle of Attack');
-legend('Location', 'best');
-
-
 
 %% Calculate Reynolds Number and Mach Number
 
@@ -1140,3 +1078,71 @@ for i = 1:length(pitot_frequencies)
 
 end
 fprintf('Reynolds number and Mach number uncertainty propagation complete.\n');
+
+% Match coefficient uncertainties to the plotted recordings, then sort by AoA.
+cL_uncertainties = [];
+cD_uncertainties = [];
+cM_uncertainties = [];
+for i = 2:21
+    if isnan(CalcData(i).cL)
+        continue;
+    end
+
+    cL_uncertainties(end+1) = CalcData(i).cL_uncertainty;
+    cD_uncertainties(end+1) = CalcData(i).cD_uncertainty;
+    cM_uncertainties(end+1) = CalcData(i).cM_uncertainty;
+end
+cL_uncertainties = cL_uncertainties(sort_idx);
+cD_uncertainties = cD_uncertainties(sort_idx);
+cM_uncertainties = cM_uncertainties(sort_idx);
+
+%% Lift Coefficient
+figure;
+colororder(okabe_ito_colors);
+errorbar(alpha_values, cL_values, cL_uncertainties, 'o-', ...
+    'Color', okabe_ito_colors(6,:), ...
+    'MarkerFaceColor', okabe_ito_colors(6,:), 'LineWidth', 1.5, ...
+    'DisplayName', 'Experimental');
+hold on;
+plot(xfoil_alpha, xfoil_cL, '--', 'Color', okabe_ito_colors(1,:), ...
+    'LineWidth', 1.5, 'DisplayName', 'XFOIL');
+hold off;
+grid on;
+xlabel('Angle of Attack, \alpha (deg)');
+ylabel('Lift Coefficient, C_L');
+title('Lift Coefficient vs. Angle of Attack');
+legend('Location', 'best');
+
+%% Drag Coefficient
+figure;
+colororder(okabe_ito_colors);
+errorbar(alpha_values, cD_values, cD_uncertainties, 'o-', ...
+    'Color', okabe_ito_colors(7,:), ...
+    'MarkerFaceColor', okabe_ito_colors(7,:), 'LineWidth', 1.5, ...
+    'DisplayName', 'Experimental');
+hold on;
+plot(xfoil_alpha, xfoil_cD, '--', 'Color', okabe_ito_colors(1,:), ...
+    'LineWidth', 1.5, 'DisplayName', 'XFOIL');
+hold off;
+grid on;
+xlabel('Angle of Attack, \alpha (deg)');
+ylabel('Drag Coefficient, C_D');
+title('Drag Coefficient vs. Angle of Attack');
+legend('Location', 'best');
+
+%% Moment Coefficient
+figure;
+colororder(okabe_ito_colors);
+errorbar(alpha_values, cM_values, cM_uncertainties, 'o-', ...
+    'Color', okabe_ito_colors(4,:), ...
+    'MarkerFaceColor', okabe_ito_colors(4,:), 'LineWidth', 1.5, ...
+    'DisplayName', 'Experimental');
+hold on;
+plot(xfoil_alpha, xfoil_cM, '--', 'Color', okabe_ito_colors(1,:), ...
+    'LineWidth', 1.5, 'DisplayName', 'XFOIL');
+hold off;
+grid on;
+xlabel('Angle of Attack, \alpha (deg)');
+ylabel('Moment Coefficient, C_M');
+title('Moment Coefficient vs. Angle of Attack');
+legend('Location', 'best');
