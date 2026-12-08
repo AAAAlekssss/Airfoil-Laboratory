@@ -970,3 +970,116 @@ for recording_index = 1:num_recordings
 end
 Cp_uncertainty
 fprintf('Pressure coefficient uncertainty propagation complete.\n');
+%% 3. Lift, drag, and moment coefficient uncertainty
+
+% Preallocate pressure sensitivity storage
+coefficient_sensitivity = nan(num_recordings,3,num_taps);
+
+% Process each recording
+for i = 1:num_recordings
+
+    % Skip zero-flow reference recording
+    if all(isnan(Cp{i}))
+        continue;
+    end
+
+    % Extract angle of attack
+    aoa_store = regexp(recordings(i).filename, ...
+        'aoa=(-?\d+(?:\.\d+)?)', 'tokens', 'once');
+    alpha = str2double(aoa_store{1});
+
+    % Extract nominal pressures
+    PressureTop = CalcData(i).PressureTop;
+    PressureBot = CalcData(i).PressureBot;
+
+    % Calculate sensitivity to each independent pressure measurement
+    for tap_index = 1:num_taps
+
+        PressureTop_test = PressureTop;
+        PressureBot_test = PressureBot;
+
+        % Perturb the corresponding physical pressure tap by 1 Pa
+        if tap_index <= 12
+
+            PressureTop_test(tap_index) = ...
+                PressureTop_test(tap_index) + 1;
+
+            % Account for shared leading/trailing-edge pressures
+            if tap_index == 1
+                PressureBot_test(1) = PressureBot_test(1) + 1;
+            elseif tap_index == 12
+                PressureBot_test(end) = PressureBot_test(end) + 1;
+            end
+
+        else
+
+            PressureBot_test(tap_index - 11) = ...
+                PressureBot_test(tap_index - 11) + 1;
+
+        end
+
+        % Recalculate coefficients with the perturbed pressure
+        [cL_test, cD_test, cM_test] = Calc_cL_cD_cM( ...
+            PressureTop_test, PressureBot_test, ...
+            CalcData(i).q, CalcData(i).c, alpha, ...
+            CalcData(i).TapLocationsTopX, ...
+            CalcData(i).TapLocationsBotX, ...
+            CalcData(i).ClarkXCoordsTop, ...
+            CalcData(i).ClarkYCoordsTop, ...
+            CalcData(i).ClarkXCoordsBot, ...
+            CalcData(i).ClarkYCoordsBot);
+
+        % Sensitivity per Pa (exact because pressure dependence is linear)
+        coefficient_sensitivity(i,:,tap_index) = ...
+            [cL_test - CalcData(i).cL, ...
+             cD_test - CalcData(i).cD, ...
+             cM_test - CalcData(i).cM];
+
+    end
+
+    % Extract independent voltage uncertainties
+    current_voltage_uncertainty = ...
+        recording_voltage_uncertainty{i}(1:num_taps);
+
+    % Convert voltage uncertainty to pressure uncertainty
+    independent_pressure_uncertainty = ...
+        abs(pressure_gain) .* current_voltage_uncertainty;
+
+    % Common reference pressure uncertainty
+    reference_pressure_uncertainty = ...
+        abs(pressure_gain) * pitot_voltage_uncertainty(1);
+
+    % Find corresponding Pitot dynamic-pressure uncertainty
+    frequency_token = regexp(recordings(i).filename, ...
+        'f=(\d+)Hz', 'tokens', 'once');
+
+    fan_frequency = str2double(frequency_token{1});
+    pitot_index = find(pitot_frequencies == fan_frequency, 1);
+
+    q = CalcData(i).q;
+    q_uncertainty = ...
+        pitot_dynamic_pressure_uncertainty_vector_pa(pitot_index);
+
+    % Extract pressure sensitivities
+    sensitivities = squeeze(coefficient_sensitivity(i,:,:));
+
+    % Propagate pressure uncertainties, including shared reference
+    pressure_variance = ...
+        sum((sensitivities .* independent_pressure_uncertainty).^2, 2) + ...
+        (sum(sensitivities,2) * reference_pressure_uncertainty).^2;
+
+    % Propagate dynamic-pressure uncertainty
+    coefficient_values = [CalcData(i).cL; ...
+                          CalcData(i).cD; ...
+                          CalcData(i).cM];
+
+    q_variance = (coefficient_values ./ q .* q_uncertainty).^2;
+
+    % Store total coefficient uncertainties
+    CalcData(i).cL_uncertainty = sqrt(pressure_variance(1) + q_variance(1));
+    CalcData(i).cD_uncertainty = sqrt(pressure_variance(2) + q_variance(2));
+    CalcData(i).cM_uncertainty = sqrt(pressure_variance(3) + q_variance(3));
+
+end
+
+fprintf('Lift, drag, and moment uncertainty propagation complete.\n');
