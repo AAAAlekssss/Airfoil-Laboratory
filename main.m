@@ -926,13 +926,14 @@ fprintf('Static pressure uncertainty propagation complete.\n');
 
 %% 2. Pressure coefficient uncertainty
 
+
 % Preallocate Cp uncertainty storage
 Cp_uncertainty = cell(num_recordings,1);
 
 % Process each recording
 for recording_index = 1:num_recordings
 
-    % Extract fan frequency
+    % Extract fan frequency from filename
     frequency_token = regexp( ...
         recordings(recording_index).filename, ...
         'f=(\d+)Hz', 'tokens', 'once');
@@ -946,27 +947,27 @@ for recording_index = 1:num_recordings
     q_uncertainty = ...
         pitot_dynamic_pressure_uncertainty_vector_pa(pitot_index);
 
-    % Cp uncertainty is undefined when dynamic pressure is zero
-    if q_inf <= 0 || ~isfinite(q_inf)
+    % Cp uncertainty is undefined at zero or invalid dynamic pressure
+    if q_inf <= 0 || ~isfinite(q_inf) || ~isfinite(q_uncertainty)
 
         Cp_uncertainty{recording_index} = nan(1,num_taps);
 
         fprintf('WARNING: Cp uncertainty undefined for %s (q = %.4f Pa).\n', ...
             recordings(recording_index).filename, q_inf);
 
-    else
-
-        % Extract pressure and pressure uncertainty
-        pressure = static_pressure_mean{recording_index}(1:num_taps);
-        pressure_uncertainty = ...
-            static_pressure_uncertainty{recording_index}(1:num_taps);
-
-        % Propagate pressure and dynamic pressure uncertainty
-        Cp_uncertainty{recording_index} = sqrt( ...
-            (pressure_uncertainty ./ q_inf).^2 + ...
-            (pressure .* q_uncertainty ./ q_inf^2).^2);
-
+        continue;
     end
+
+    % Extract pressure and its uncertainty
+    pressure = static_pressure_mean{recording_index}(1:num_taps);
+    pressure_uncertainty = ...
+        static_pressure_uncertainty{recording_index}(1:num_taps);
+
+    % Propagate static-pressure and dynamic-pressure uncertainties
+    Cp_uncertainty{recording_index} = sqrt( ...
+        (pressure_uncertainty ./ q_inf).^2 + ...
+        (pressure .* q_uncertainty ./ q_inf^2).^2);
+
 end
 Cp_uncertainty
 fprintf('Pressure coefficient uncertainty propagation complete.\n');
@@ -1081,5 +1082,10 @@ for i = 1:num_recordings
     CalcData(i).cM_uncertainty = sqrt(pressure_variance(3) + q_variance(3));
 
 end
-
+for i = 1:num_recordings
+    fprintf('\n%s\n', recordings(i).filename);
+    fprintf('cL uncertainty: %.6f\n', CalcData(i).cL_uncertainty);
+    fprintf('cD uncertainty: %.6f\n', CalcData(i).cD_uncertainty);
+    fprintf('cM uncertainty: %.6f\n', CalcData(i).cM_uncertainty);
+end
 fprintf('Lift, drag, and moment uncertainty propagation complete.\n');
