@@ -593,7 +593,7 @@ for recording_index = 1:num_recordings
 
     % Separate upper and lower static pressures
     PressureTop = static_pressure_mean{recording_index}(1:12);
-    PressureBot = static_pressure_mean{recording_index}(13:19);
+    PressureBot = flip(static_pressure_mean{recording_index}(13:19));
 
     % Extrapolate lower pressure coefficients to x/c = 0 and 1
     PressureBot = [PressureTop(1), PressureBot, PressureTop(end)];
