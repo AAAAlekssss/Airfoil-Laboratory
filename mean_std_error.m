@@ -1,19 +1,17 @@
 function [mean_value, error_95, n_eff] = mean_std_error(samples)
 samples = samples(:);
-valid_samples = samples(~isnan(samples));
+valid_mask = ~isnan(samples);
+valid_samples = samples(valid_mask);
 num_valid = numel(valid_samples);
 
 if num_valid == 0
-    mean_value = NaN;
-    error_95 = NaN;
-    n_eff = NaN;
+    mean_value = NaN; error_95 = NaN; n_eff = NaN;
     return;
 end
 
 mean_value = mean(valid_samples);
-centered_samples = samples - mean_value;
-valid_mask = ~isnan(samples);
-variance_sum = sum(centered_samples(valid_mask) .^ 2);
+centered = samples - mean_value;
+variance_sum = sum(centered(valid_mask).^2);
 
 if variance_sum == 0
     n_eff = num_valid;
@@ -21,21 +19,21 @@ if variance_sum == 0
     return;
 end
 
-num_lags = min(20, numel(samples) - 1);
-acf_sum = 0;
+num_lags = min(floor(numel(samples)/4), numel(samples) - 1);
+tau_sum = 0;
 for lag = 1:num_lags
-    lagged_valid = valid_mask(1:end-lag) & valid_mask(1+lag:end);
-    lagged_samples = centered_samples(1:end-lag);
-    lead_samples = centered_samples(1+lag:end);
-    num_valid_pairs = nnz(lagged_valid);
-    if num_valid_pairs > 0
-        acf_sum = acf_sum + ...
-            sum(lagged_samples(lagged_valid) .* lead_samples(lagged_valid)) ...
-            / variance_sum * (numel(lagged_valid) / num_valid_pairs);
-    end
+    pair_mask = valid_mask(1:end-lag) & valid_mask(1+lag:end);
+    num_pairs = nnz(pair_mask);
+    if num_pairs == 0, break; end
+    a = centered(1:end-lag);
+    b = centered(1+lag:end);
+    r = sum(a(pair_mask) .* b(pair_mask)) / variance_sum ...
+        * (numel(pair_mask) / num_pairs);
+    if r <= 0, break; end       
+    tau_sum = tau_sum + r;
 end
-n_eff_d = 1 + 2 * acf_sum;
 
-n_eff = min(num_valid, max(1, num_valid / n_eff_d));
+tau = 1 + 2 * tau_sum;       
+n_eff = min(num_valid, num_valid / tau);
 error_95 = 1.96 * std(valid_samples) / sqrt(n_eff);
 end
